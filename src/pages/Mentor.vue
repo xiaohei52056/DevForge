@@ -4,14 +4,37 @@ import {Plus,Send,Trash2,Bookmark,Square,Brain,Settings2,History,X,ImagePlus} fr
 import {roles} from './incidents'
 import {useForge,markdown,uid,created,plusDays,api,apiUrl,base} from '../store'
 const f=useForge(),s=f.s
-const selected=ref(f.param||(!f.prompt?s.chats[0]?.id:'')||'')
+const ACTIVE_KEY='devforge:mentor:active', DRAFT_KEY='devforge:mentor:draft:', NEW_CHAT='new'
+const draftKey=(id:string)=>DRAFT_KEY+(id||NEW_CHAT)
+function readDraft(id:string){try{return localStorage.getItem(draftKey(id))||''}catch{return ''}}
+function writeDraft(key:string,text:string){try{if(text)localStorage.setItem(key,text);else localStorage.removeItem(key)}catch{}}
+function readActiveChat():string|null{
+ try{
+  const saved=localStorage.getItem(ACTIVE_KEY)
+  if(saved===null)return null
+  if(saved===NEW_CHAT)return ''
+  return s.chats.some((c:any)=>c.id===saved)?saved:''
+ }catch{return null}
+}
+const savedActive=readActiveChat()
+const selected=ref(f.param||(!f.prompt?(savedActive!==null?savedActive:s.chats[0]?.id||''):'')||'')
 const chat=computed(()=>s.chats.find((c:any)=>c.id===selected.value))
 const modeNotes:any={教学:'原理讲解、例子与检查题',引导:'先提问定位卡点，每次只推进一小步',工作:'结论、步骤、验收标准与证据'}
 const roleDuty=computed(()=>roles.find(r=>r.name===role.value)?.duty||'')
 const role=ref(f.prompt?f.role:chat.value?.role||'技术导师'),mode=ref(chat.value?.mode||'教学'),hint=ref(chat.value?.hint||0)
 const taskId=ref(chat.value?.taskId||f.task.id)
 const task=computed(()=>f.tasks.find(t=>t.id===taskId.value)||f.task)
-const draft=ref(f.prompt),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=ref(s.configured),historyOpen=ref(false)
+const draft=ref(f.prompt||readDraft(selected.value)),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=ref(s.configured),historyOpen=ref(false)
+let activeDraftKey=draftKey(selected.value), suppressDraftWrite=false
+function saveActiveChat(){try{localStorage.setItem(ACTIVE_KEY,selected.value||NEW_CHAT)}catch{}}
+function loadDraftFor(id:string){
+ activeDraftKey=draftKey(id)
+ suppressDraftWrite=true
+ draft.value=readDraft(id)
+ suppressDraftWrite=false
+}
+saveActiveChat()
+watch(draft,v=>{if(!suppressDraftWrite)writeDraft(activeDraftKey,v)},{flush:'sync',immediate:true})
 const MAX_ATTACH=4
 const attachments=ref<{id:string,data:string,name:string}[]>([])
 const fileInput=ref<HTMLInputElement>()
@@ -21,9 +44,12 @@ f.prompt=''
 let controller:AbortController|null=null
 function stop(){controller?.abort()}
 function scroll(){nextTick(()=>{if(feed.value)feed.value.scrollTop=feed.value.scrollHeight})}
-function open(id=''){
+function open(id='', discardDraft=false){
  if(busy.value)return
- selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;mode.value=chat.value?.mode||'教学';hint.value=chat.value?.hint||0;draft.value='';attachments.value=[];historyOpen.value=false;scroll()
+ if(!discardDraft)writeDraft(activeDraftKey,draft.value)
+ selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;mode.value=chat.value?.mode||'教学';hint.value=chat.value?.hint||0
+ if(discardDraft)try{localStorage.removeItem(draftKey(id))}catch{}
+ loadDraftFor(id);saveActiveChat();attachments.value=[];historyOpen.value=false;scroll()
 }
 function newChat(){open()}
 function onKey(e:KeyboardEvent){if(e.key==='Escape'){historyOpen.value=false;lightbox.value=''}}
@@ -88,6 +114,7 @@ async function send(){
  const persist=()=>f.save({chats:[c,...s.chats.filter((x:any)=>x.id!==id)]})
  try{
   id=selected.value||uid()
+  if(selected.value!==id){activeDraftKey=draftKey(id);selected.value=id;saveActiveChat()}
   history=chat.value?.messages||[]
   c={id,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value,...(imageData.length?{images:imageData}:{})}]}
   await persist();selected.value=id;scroll()
@@ -114,6 +141,7 @@ async function send(){
   await persist()
   if(cloud.value)s.usage=(await api('/api/state')).usage
  }catch(e:any){
+  if(!history.length){activeDraftKey=draftKey('');selected.value='';saveActiveChat()}
   draft.value=original
   if(pending.length)attachments.value=pending
   f.toast(e.name==='AbortError'?'已停止回复':e.message,'error')
@@ -133,7 +161,10 @@ async function keep(content:string,note=false){
 }
 async function remove(){
  if(!confirm('删除当前会话及其消息？'))return
- await f.save({chats:s.chats.filter((c:any)=>c.id!==selected.value)});open()
+ const old=selected.value
+ await f.save({chats:s.chats.filter((c:any)=>c.id!==old)})
+ try{localStorage.removeItem(draftKey(old))}catch{}
+ open('',true)
 }
 </script>
 <template>

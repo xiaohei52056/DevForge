@@ -129,6 +129,16 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **验证**：`pytest -q` 80 passed（新增图片内容块/历史清洗、非法图片拒绝、图片强制 Flash 与预算估算 3 项测试）；`npm test` 22/22、`npm run build` 通过；公网真实接口 `verify_mentor_vision.py` `ok=true`（上传 82,035 字节截图，data URL 109,402 字符，`pro=true` 时实际模型为 `deepseek-flash`，准确识别出 DevForge「AI 私人导师」页面及面试官/引导模式）；浏览器 `verify_mentor_vision_ui.js` `ok=true`（选择截图→预览 `1 / 4`→仅图也可发送→真实回复识别页面→点击看大图/Esc 关闭→刷新后图片和回复仍在→清理测试会话并恢复原有聊天列表）；宽屏布局、角色模式、停止按钮回归均通过；公网验收 27/27。证据：`mentor-vision-verification.json`、`mentor-vision-ui-verification.json`、`devforge-mentor-vision.png`。
 - **部署备份**：旧版 `ai.py` 与前端目录备份在 `/opt/devforge/backup/mentor-vision-20261226/`。
 
+### 2026-12-26 AI 私人导师：输入框草稿自动暂存
+
+- **问题**：AI 私人导师输入框里的未发送文字只存在组件内存中，切换页面、刷新浏览器或切换历史对话就会丢失；刷新后也总是回到第一个历史对话。
+- **改动（仅 `src/pages/Mentor.vue`）**：
+  - 新增草稿存储 `devforge:mentor:draft:<会话ID>`（新建对话槽位用 `devforge:mentor:draft:new`）与最近会话记录 `devforge:mentor:active`，两者均只保存在当前浏览器 `localStorage`，不上传服务器。
+  - 输入变化实时写入当前对话草稿；切换历史对话、点击「新建对话」、切换页面、刷新浏览器后自动恢复对应草稿，并恢复到上次停留的对话或新建对话；各对话草稿互相隔离。
+  - 发送时清空当前草稿（包括发送成功后新建会话的草稿键）；发送失败（含停止回复）恢复原文；清空输入框时删除该对话草稿；删除会话时同步删除该会话草稿。图片附件因 base64 体积较大不暂存，仅暂存文字。
+- **验证**：`npm test` 22/22、`npm run build` 通过；公网前端更新为 `assets/index-De2rvp6y.js`。`verify_mentor_draft.js`（`mentor-draft-verification.json`）`ok=true`：新建对话输入多行草稿后切到项目中心再返回、刷新浏览器均恢复；切到历史对话 B 输入独立草稿后切页再返回恢复到对话 B，再切换其他对话不会串草稿；回到新建对话草稿仍在；本地模式发送后输入框清空、草稿键删除，刷新后不回流，清理测试会话后恢复原对话列表；控制台/页面/失败请求均为 0。`verify_mentor_wide.js` 宽屏布局回归 `ok=true`。截图 `docs/evidence/deploy/devforge-mentor-draft.png`。
+- **部署备份**：改前前端备份 `/opt/devforge/backup/mentor-draft-20261226/web`；仅更新 `/opt/devforge/web`，未改后端与容器。
+
 ### 2026-12-26 项目中心：GitHub 源码同步（替代本机桥接）
 
 - **背景**：原方案由用户电脑上的本机桥接（`backend/bridge.py` + Windows 计划任务）读取 `D:\vibe coding\EasyExam`，每次只能在运行桥接的电脑上查看。现改为云服务器直接从 GitHub 拉取源码，任意设备打开公网页面都能访问并手动刷新。

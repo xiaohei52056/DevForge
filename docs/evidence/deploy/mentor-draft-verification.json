@@ -1,0 +1,91 @@
+{
+  "started_at": "2026-12-26T12:15:07.331Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "after_typing_new": {
+    "value": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+    "active": "new",
+    "keys": {
+      "devforge:mentor:draft:new": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+      "devforge:mentor:active": "new"
+    }
+  },
+  "after_page_switch": {
+    "value": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+    "welcome": true,
+    "active": "new",
+    "keys": {
+      "devforge:mentor:draft:new": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+      "devforge:mentor:active": "new"
+    }
+  },
+  "after_reload": {
+    "value": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+    "active": "new",
+    "keys": {
+      "devforge:mentor:draft:new": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+      "devforge:mentor:active": "new"
+    }
+  },
+  "chat_b": {
+    "active": "6b8764fc-0c0f-4da0-b29c-e6f37a384c0d",
+    "initial_value": "",
+    "has_thread": true,
+    "typed": "会话 B 的未发送思考：先检查登录鉴权。",
+    "keys": {
+      "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
+      "devforge:mentor:draft:new": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+      "devforge:mentor:active": "6b8764fc-0c0f-4da0-b29c-e6f37a384c0d"
+    }
+  },
+  "chat_b_after_switch": {
+    "value": "会话 B 的未发送思考：先检查登录鉴权。",
+    "active": "6b8764fc-0c0f-4da0-b29c-e6f37a384c0d",
+    "keys": {
+      "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
+      "devforge:mentor:draft:new": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+      "devforge:mentor:active": "6b8764fc-0c0f-4da0-b29c-e6f37a384c0d"
+    }
+  },
+  "switch_back_chat_b": {
+    "value": "会话 B 的未发送思考：先检查登录鉴权。",
+    "entries": 2,
+    "chat_c_value": ""
+  },
+  "new_chat_before_send": {
+    "value": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+    "active": "new",
+    "keys": {
+      "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
+      "devforge:mentor:draft:new": "草稿记忆测试：\n切换页面后这段输入不能丢。",
+      "devforge:mentor:active": "new"
+    }
+  },
+  "after_local_send": {
+    "value": "",
+    "active": "41682e6c-2b1f-40d9-a47a-36d769727d03",
+    "keys": {
+      "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
+      "devforge:mentor:active": "41682e6c-2b1f-40d9-a47a-36d769727d03"
+    }
+  },
+  "after_send_reload": {
+    "value": "",
+    "active": "41682e6c-2b1f-40d9-a47a-36d769727d03",
+    "keys": {
+      "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
+      "devforge:mentor:active": "41682e6c-2b1f-40d9-a47a-36d769727d03"
+    }
+  },
+  "cleanup": {
+    "welcome": true,
+    "active": "new",
+    "keys": {
+      "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
+      "devforge:mentor:active": "new"
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": [],
+  "ok": true
+}
