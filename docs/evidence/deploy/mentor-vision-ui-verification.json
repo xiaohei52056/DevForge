@@ -1,0 +1,46 @@
+{
+  "started_at": "2026-12-26T11:30:39.201Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "attach_button": {
+    "present": true,
+    "disabled": false,
+    "title": "添加图片（支持粘贴/拖拽，最多 4 张；含图片时由 deepseek-flash 理解）",
+    "aria": "添加图片"
+  },
+  "attached": {
+    "preview_src_prefix": "data:image/jpeg;base64,/9j/4AA",
+    "preview_width": 1440,
+    "count_text": "1 / 4",
+    "send_enabled_without_text": true,
+    "placeholder": "向技术导师提问，或粘贴图片…（Shift + Enter 换行）"
+  },
+  "after_send": {
+    "user_meta": "小黑 · 图片 1 张",
+    "user_images": 1,
+    "assistant_meta": "技术导师 · 教学模式 · DeepSeek",
+    "reply": "这张截图主要展示了 DevForge 平台的“AI 私人导师”对话页面，当前以面试官引导模式帮助用户“小黑”准备项目答辩。"
+  },
+  "payload": {
+    "prompt": "请用一句话告诉我这张截图里主要展示了什么页面？",
+    "role": "技术导师",
+    "mode": "教学",
+    "images_count": 1,
+    "image_prefix": "data:image/jpeg;base64,/9j/4AA",
+    "image_chars": 97155
+  },
+  "lightbox_open": true,
+  "lightbox_closed": true,
+  "after_reload": {
+    "user_images": 1,
+    "assistant_text_chars": 61
+  },
+  "cleanup": {
+    "restoreStatus": 200,
+    "beforeChats": 2,
+    "afterChats": 2
+  },
+  "ok": true,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": []
+}

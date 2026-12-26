@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T19:22:12",
+  "generated_at": "2026-12-26T19:32:34",
   "base_url": "http://134.175.132.41/DevForge/",
   "auth_enabled": true,
   "passed": 27,
@@ -229,7 +229,7 @@
       "ok": true,
       "detail": {
         "status": 200,
-        "seconds": 0.51,
+        "seconds": 0.03,
         "reply": "{'text': 'OK'}"
       }
     },
@@ -247,15 +247,15 @@
       "name": "usage_recorded",
       "ok": true,
       "detail": {
-        "calls": 12,
+        "calls": 15,
         "latest": {
-          "created": "2026-12-26T19:21:59",
+          "created": "2026-12-26T19:30:45",
           "role": "技术导师",
           "model": "deepseek-flash",
-          "cost": 0.000333,
+          "cost": 0.001165,
           "estimated": false,
-          "input": 332,
-          "output": 1
+          "input": 1132,
+          "output": 33
         }
       }
     },

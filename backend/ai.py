@@ -1,5 +1,6 @@
 """The only outbound model connection. Keys and accounting stay on the server."""
 import asyncio
+import base64
 import hashlib
 import json
 import os
@@ -66,12 +67,81 @@ def clean(text):
     return re.sub(r'[\w.+-]+@[\w.-]+\.\w+|(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dxX](?!\d)', '[隐私已隐藏]', text)
 
 
+IMAGE_DATA_RE = re.compile(r'data:image/(?:jpeg|png|gif|webp);base64,([A-Za-z0-9+/]+={0,2})')
+MAX_IMAGE_BYTES = 6 * 1024 * 1024
+MAX_IMAGE_CHARS = 8 * 1024 * 1024
+MAX_HISTORY_IMAGES = 8
+IMAGE_TOKEN_ESTIMATE = 1100
+
+
+def checked_image(value):
+    if not isinstance(value, str) or len(value) > MAX_IMAGE_CHARS:
+        raise HTTPException(400, '图片过大或格式不正确，单张图片请控制在 6 MB 以内。')
+    match = IMAGE_DATA_RE.fullmatch(value)
+    if not match:
+        raise HTTPException(400, '图片仅支持 JPEG、PNG、WebP、GIF。')
+    try:
+        raw = base64.b64decode(match.group(1), validate=True)
+    except Exception:
+        raise HTTPException(400, '图片数据损坏，请重新选择图片。') from None
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise HTTPException(400, '图片过大，单张图片请控制在 6 MB 以内。')
+    return value
+
+
+def history_images(value, state):
+    if not isinstance(value, list) or state['count'] >= MAX_HISTORY_IMAGES:
+        return []
+    out = []
+    for item in value[:4]:
+        if state['count'] >= MAX_HISTORY_IMAGES:
+            break
+        if not isinstance(item, str) or state['chars'] + len(item) > 16_000_000:
+            continue
+        try:
+            checked = checked_image(item)
+        except HTTPException:
+            continue
+        out.append(checked)
+        state['count'] += 1
+        state['chars'] += len(checked)
+    return out
+
+
+def image_count(messages):
+    total = 0
+    for message in messages:
+        content = message.get('content')
+        if isinstance(content, list):
+            total += sum(1 for part in content if isinstance(part, dict) and part.get('type') == 'image_url')
+    return total
+
+
+def estimate_input(messages):
+    text_bytes = 0
+    images = 0
+    for message in messages:
+        content = message.get('content')
+        if isinstance(content, str):
+            text_bytes += len(content.encode('utf-8'))
+        elif isinstance(content, list):
+            for part in content:
+                if not isinstance(part, dict):
+                    continue
+                if part.get('type') == 'text':
+                    text_bytes += len(str(part.get('text', '')).encode('utf-8'))
+                elif part.get('type') == 'image_url':
+                    images += 1
+    return text_bytes + 128 + images * IMAGE_TOKEN_ESTIMATE
+
+
 class Query(BaseModel):
     prompt: str = Field(min_length=1, max_length=100000)
     role: str = Field(default='技术导师', max_length=25)
     mode: str = Field(default='教学', max_length=12)
     hint: int = Field(default=0, ge=0, le=4)
     history: list[dict] = Field(default_factory=list, max_length=100)
+    images: list[str] = Field(default_factory=list, max_length=4)
     taskId: str = ''
     pro: bool = False
     private: bool = False
@@ -122,19 +192,31 @@ def context(query, cfg):
             system += '\n近期学习记忆：' + '\n'.join(m['text'][:220] for m in db.get('memories')[:6])
             notes = [n for n in db.get('notes') if n['title'] in query.prompt or n['category'] in query.prompt]
             system += '\n关联笔记：' + '\n'.join(n['text'][:500] for n in notes[:2])
-    remaining = max(0, cfg['limit'] - len(system))
+    current_images = [checked_image(item) for item in query.images]
+    remaining = max(0, cfg['limit'] - len(system) - len(current_images) * IMAGE_TOKEN_ESTIMATE)
     if len(query.prompt) > remaining:
         raise HTTPException(400, '内容超出上下文上限，请分段发送或在系统设置调高上限。')
     remaining -= len(query.prompt)
     history = []
+    image_budget = {'count': 0, 'chars': 0}
     for m in reversed(query.history[-12:]):
-        text = str(m.get('content',''))
-        if len(text) > remaining:
+        role = m.get('role')
+        if role not in ['assistant', 'user']:
+            continue
+        text = str(m.get('content', ''))
+        images = history_images(m.get('images'), image_budget) if role == 'user' else []
+        cost = len(text) + len(images) * IMAGE_TOKEN_ESTIMATE
+        if cost > remaining:
             break
-        if m.get('role') in ['assistant','user']:
-            remaining -= len(text)
-            history.insert(0, {'role':m['role'],'content':clean(text)})
-    return [{'role':'system','content':clean(system)}, *history, {'role':'user','content':clean(query.prompt)}]
+        remaining -= cost
+        content = clean(text)
+        if images:
+            content = [{'type': 'text', 'text': content}, *[{'type': 'image_url', 'image_url': {'url': u}} for u in images]]
+        history.insert(0, {'role': role, 'content': content})
+    content = clean(query.prompt)
+    if current_images:
+        content = [{'type': 'text', 'text': content}, *[{'type': 'image_url', 'image_url': {'url': u}} for u in current_images]]
+    return [{'role': 'system', 'content': clean(system)}, *history, {'role': 'user', 'content': content}]
 
 
 def reserve(cfg, estimate):
@@ -165,8 +247,10 @@ async def stream(q: Query):
         raise HTTPException(400,'请先在系统设置中配置 DeepSeek 密钥。')
     cfg = db.get('settings')
     messages = context(q,cfg)
-    model = cfg['pro' if q.pro else 'model']
-    price_in, price_out = (cfg['proIn'],cfg['proOut']) if q.pro else (cfg['inPrice'],cfg['outPrice'])
+    vision = image_count(messages) > 0
+    use_pro = q.pro and not vision
+    model = 'deepseek-flash' if vision else cfg['pro' if use_pro else 'model']
+    price_in, price_out = (cfg['proIn'],cfg['proOut']) if use_pro else (cfg['inPrice'],cfg['outPrice'])
     payload = {'model':model, 'messages':messages, 'stream':True, 'stream_options':{'include_usage':True},
                'max_tokens':cfg['tokens'], 'thinking':{'type':'disabled'}}
     fingerprint = hashlib.sha256(db.encode(payload).encode()).hexdigest()
@@ -174,7 +258,7 @@ async def stream(q: Query):
     if cached:
         yield cached
         return
-    estimated_input = len(db.encode(messages).encode()) + 128
+    estimated_input = estimate_input(messages)
     cost = (estimated_input * price_in + cfg['tokens'] * price_out) / 1000000
     rid = reserve(cfg,cost)
     charge = None

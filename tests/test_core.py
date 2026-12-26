@@ -1,6 +1,7 @@
 """Offline API integration tests. No user database, credentials or DeepSeek connection."""
 from contextlib import asynccontextmanager
 from datetime import date
+import base64
 import json
 import os
 from tempfile import TemporaryDirectory
@@ -191,6 +192,59 @@ def test_role_mode_and_hint_guides_change_system_prompt():
     assert "企业交付标准" in mode_prompts["工作"]
     assert "分级提示：3 级" in system(hint=3)
     assert "若角色习惯与指导模式冲突，以指导模式为准" in system(role="面试官", mode="工作")
+
+
+PNG_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/b9sAAAAASUVORK5CYII="
+
+
+def test_vision_images_become_content_blocks_and_history_is_sanitized():
+    cfg = db.get("settings")
+    query = ai.Query(
+        prompt="看看这张截图",
+        images=[PNG_DATA_URL],
+        history=[
+            {"role": "assistant", "content": "上一条回答", "images": [PNG_DATA_URL]},
+            {"role": "user", "content": "上一张截图", "images": [PNG_DATA_URL, "https://evil.example/a.png", "data:text/html;base64,PHNjcmlwdD4="]},
+        ],
+    )
+    messages = ai.context(query, cfg)
+    assert messages[-1]["content"] == [
+        {"type": "text", "text": "看看这张截图"},
+        {"type": "image_url", "image_url": {"url": PNG_DATA_URL}},
+    ]
+    assert messages[1] == {"role": "assistant", "content": "上一条回答"}
+    assert messages[2]["content"][0] == {"type": "text", "text": "上一张截图"}
+    assert len(messages[2]["content"]) == 2 and messages[2]["content"][1]["image_url"]["url"] == PNG_DATA_URL
+    assert ai.image_count(messages) == 2
+    with pytest.raises(HTTPException) as exc:
+        ai.context(ai.Query(prompt="x", images=["https://example.com/a.png"]), cfg)
+    assert exc.value.status_code == 400 and "图片" in exc.value.detail
+
+
+def test_vision_rejects_non_data_url_images(client, monkeypatch):
+    calls = mock_provider(monkeypatch, [])
+    for bad in ["https://example.com/a.png", "data:text/html;base64,PHNjcmlwdD4=", "data:image/png;base64,@@@"]:
+        res = client.post("/api/ai", json={"prompt": "看图", "images": [bad]})
+        assert res.status_code == 400 and "图片" in res.text
+    assert not calls and not db.get("usage") and not db.get("reservations")
+
+
+def test_vision_uses_flash_model_and_reasonable_estimate(client, monkeypatch):
+    big = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"x" * 100_000).decode()
+    calls = mock_provider(monkeypatch, [
+        chunk("图里是一段日志"), {"choices": [], "usage": {"prompt_tokens": 1300, "completion_tokens": 20}}, "[DONE]",
+    ])
+    settings = db.get("settings")
+    db.put("settings", {**settings, "budget": 0.05})
+    reply = client.post("/api/chat", json={"prompt": "看图", "pro": True, "role": "高级工程师", "images": [big]})
+    events = [json.loads(line[6:]) for line in reply.text.splitlines() if line.startswith("data: ")]
+    assert "".join(x.get("text", "") for x in events) == "图里是一段日志" and events[-1] == {"done": True}
+    assert calls[0]["model"] == "deepseek-flash"
+    content = calls[0]["messages"][-1]["content"]
+    assert content[0] == {"type": "text", "text": "看图"} and content[1]["image_url"]["url"] == big
+    usage, = db.get("usage")
+    assert usage["model"] == "deepseek-flash"
+    assert usage["cost"] == pytest.approx((1300 * settings["inPrice"] + 20 * settings["outPrice"]) / 1_000_000)
 
 
 def mock_provider(monkeypatch, lines, status=200):

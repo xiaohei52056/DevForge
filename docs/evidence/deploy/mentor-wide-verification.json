@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-26T11:20:32.803Z",
+  "started_at": "2026-12-26T11:31:44.024Z",
   "url": "http://134.175.132.41/DevForge/",
   "viewports": {
     "1366x768": {
@@ -21,9 +21,9 @@
       },
       "thread": {
         "x": 265,
-        "y": -3198,
+        "y": 49,
         "w": 1053,
-        "h": 3911
+        "h": 664
       },
       "composer": {
         "x": 249,
@@ -38,15 +38,15 @@
         "h": 119
       },
       "feedScrollable": true,
-      "feedScrollTop": 3345,
-      "feedScrollHeight": 3933,
+      "feedScrollTop": 98,
+      "feedScrollHeight": 686,
       "feedClientHeight": 456,
       "layoutChildren": [
         "chat"
       ],
       "topActions": [
         "新建对话",
-        "历史对话1",
+        "历史对话2",
         "",
         "长期记忆"
       ],
@@ -74,9 +74,9 @@
       },
       "thread": {
         "x": 264,
-        "y": -3198,
+        "y": 49,
         "w": 969,
-        "h": 3939
+        "h": 664
       },
       "composer": {
         "x": 249,
@@ -91,15 +91,15 @@
         "h": 119
       },
       "feedScrollable": true,
-      "feedScrollTop": 3345,
-      "feedScrollHeight": 3961,
+      "feedScrollTop": 98,
+      "feedScrollHeight": 686,
       "feedClientHeight": 408,
       "layoutChildren": [
         "chat"
       ],
       "topActions": [
         "新建对话",
-        "历史对话1",
+        "历史对话2",
         "",
         "长期记忆"
       ],
@@ -179,9 +179,9 @@
       },
       "thread": {
         "x": 269,
-        "y": -3198,
+        "y": 49,
         "w": 1120,
-        "h": 3911
+        "h": 664
       },
       "composer": {
         "x": 269,
@@ -196,15 +196,15 @@
         "h": 119
       },
       "feedScrollable": true,
-      "feedScrollTop": 3345,
-      "feedScrollHeight": 3933,
+      "feedScrollTop": 98,
+      "feedScrollHeight": 686,
       "feedClientHeight": 588,
       "layoutChildren": [
         "chat"
       ],
       "topActions": [
         "新建对话",
-        "历史对话1",
+        "历史对话2",
         "",
         "长期记忆"
       ],
@@ -217,9 +217,10 @@
     "history_drawer": {
       "drawerVisible": true,
       "entries": [
+        "我正在学习「接手并分析考易通工程」。目前正在做 验证一条",
         "我该从哪里开始？"
       ],
-      "active": "我该从哪里开始？",
+      "active": "我正在学习「接手并分析考易通工程」。目前正在做 验证一条",
       "scrim": true,
       "chatStillWide": 1160
     },
@@ -235,5 +236,5 @@
   },
   "errors": [],
   "ok": true,
-  "finished_at": "2026-12-26T11:20:40.786Z"
+  "finished_at": "2026-12-26T11:31:52.351Z"
 }

@@ -121,6 +121,14 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **验证**：`pytest -q` 77 passed（新增 `test_role_mode_and_hint_guides_change_system_prompt` 校验 8 角色、3 模式、提示级别生成不同 system prompt；本机测试需先把 `D:\Git\cmd` 加入 PATH）；前端 `npm test` 22/22、`npm run build` 通过；公网真实调用 `verify_mentor_roles.py` `ok=true`（同一问题「列表分页查询变慢，应该怎么排查？」：技术导师/教学 941 字完整讲解；技术导师/引导 203 字仅追问；高级工程师/工作 1743 字含结论、排查步骤、SQL 代码块；测试工程师/工作 2537 字含复现、预期/实际、用例与回归口径）；浏览器 `verify_mentor_controls.js` `ok=true`（选择面试官+引导后占位、底部说明、发送 payload、回复元信息均正确，刷新后角色/模式保留，测试会话已清理）；宽屏布局 `verify_mentor_wide.js` 复跑通过、公网验收 27/27。证据：`mentor-roles-verification.json`、`mentor-controls-verification.json`、`devforge-mentor-controls.png`。
 - **部署备份**：前端旧目录备份于 `/opt/devforge/backup/mentor-roles-20261226/web`；旧版 `backend/ai.py` 可用 Git 提交 `b121f1e` 回滚。
 
+### 2026-12-26 AI 私人导师支持图片理解
+
+- **能力来源**：DeepSeek API 的 `deepseek-flash` 支持图像理解（JPEG/PNG/GIF/WebP，`content` 数组 + `image_url` base64 data URL）；当请求含图片时后端固定使用 `deepseek-flash`，即使角色是高级工程师/技术负责人也不走 `deepseek-v4-pro`。
+- **前端（`src/pages/Mentor.vue`）**：输入框工具条新增图片按钮，支持选择文件、剪贴板粘贴截图、拖拽图片；最多 4 张，发送前用 canvas 压缩为最长边 1600px 的 JPEG（质量 0.84）并显示缩略图、移除按钮与 `1 / 4` 计数；仅图无文字也可发送（自动补提问文案）。用户气泡展示图片缩略图（点击看大图、Esc 关闭）和「图片 N 张」标记；图片随消息保存，刷新后仍在。图片和文字会带入最近对话上下文（最多保留最近 8 张历史图片）。
+- **后端（`backend/ai.py`）**：`Query.images` 接收最多 4 张图片，严格校验必须是 `data:image/(jpeg|png|gif|webp);base64,...` 且解码后单张不超过 6 MB，拒绝外部 URL 与其它 MIME；`context()` 把当前消息和最近用户历史中的图片组装为 OpenAI 兼容多模态内容块，历史图片同样限量清洗。`estimate_input()` 按每张图 1100 tokens 估算（不把 base64 字节算作文本 token），避免带图请求被预算误拦；缓存、计费与 usage 记录沿用原逻辑并记录实际模型 `deepseek-flash`。
+- **验证**：`pytest -q` 80 passed（新增图片内容块/历史清洗、非法图片拒绝、图片强制 Flash 与预算估算 3 项测试）；`npm test` 22/22、`npm run build` 通过；公网真实接口 `verify_mentor_vision.py` `ok=true`（上传 82,035 字节截图，data URL 109,402 字符，`pro=true` 时实际模型为 `deepseek-flash`，准确识别出 DevForge「AI 私人导师」页面及面试官/引导模式）；浏览器 `verify_mentor_vision_ui.js` `ok=true`（选择截图→预览 `1 / 4`→仅图也可发送→真实回复识别页面→点击看大图/Esc 关闭→刷新后图片和回复仍在→清理测试会话并恢复原有聊天列表）；宽屏布局、角色模式、停止按钮回归均通过；公网验收 27/27。证据：`mentor-vision-verification.json`、`mentor-vision-ui-verification.json`、`devforge-mentor-vision.png`。
+- **部署备份**：旧版 `ai.py` 与前端目录备份在 `/opt/devforge/backup/mentor-vision-20261226/`。
+
 ### 2026-12-26 项目中心：GitHub 源码同步（替代本机桥接）
 
 - **背景**：原方案由用户电脑上的本机桥接（`backend/bridge.py` + Windows 计划任务）读取 `D:\vibe coding\EasyExam`，每次只能在运行桥接的电脑上查看。现改为云服务器直接从 GitHub 拉取源码，任意设备打开公网页面都能访问并手动刷新。
