@@ -1,0 +1,56 @@
+{
+  "started_at": "2026-12-26T11:55:13.249Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "projects_seen": 4,
+  "initial": {
+    "project": "考易通",
+    "hash": "#projects/exam",
+    "chosen": "考易通"
+  },
+  "before_switch": {
+    "project": "考易通",
+    "hash": "#projects/exam",
+    "tab": "工程文件",
+    "breadcrumbs": [
+      "考易通",
+      "easyexam-server"
+    ],
+    "file": "pom.xml",
+    "selected_entry": "pom.xml",
+    "source_has_content": true,
+    "stored_last": "exam",
+    "stored_view": "{\"tab\":\"files\",\"folder\":\"easyexam-server\",\"file\":\"easyexam-server/pom.xml\",\"part\":0,\"gitTab\":\"status\",\"docId\":\"\",\"currentRun\":\"\",\"preview\":false}"
+  },
+  "after_switch": {
+    "project": "考易通",
+    "hash": "#projects/exam",
+    "tab": "工程文件",
+    "breadcrumbs": [
+      "考易通",
+      "easyexam-server"
+    ],
+    "file": "pom.xml",
+    "selected_entry": "pom.xml",
+    "source_has_content": true
+  },
+  "after_reload": {
+    "project": "考易通",
+    "hash": "#projects/exam",
+    "tab": "工程文件",
+    "file": "pom.xml",
+    "selected_entry": "pom.xml"
+  },
+  "after_git_tab_switch": {
+    "project": "考易通",
+    "tab": "Git 审查",
+    "git_panel_visible": true,
+    "panel_chars": 176,
+    "hash": "#projects/exam"
+  },
+  "ok": true,
+  "folder_clicked": "easyexam-server",
+  "file_opened": "pom.xml",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": []
+}

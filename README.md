@@ -32,6 +32,10 @@
 
 云端容器只预装 Git 与 Python；在云端运行 Maven / Node / Java 测试命令需要另外安装对应运行时，目前建议测试仍在本地 IDE 运行。本地桌面版未设置 `DEVFORGE_CLOUD=1` 时仍使用「本地目录」读取本机磁盘。
 
+### 项目中心状态记忆
+
+项目中心会记住上次选择的项目、标签页（工程文件 / Git 审查等）、打开的目录、文件和分页，以及当前文档的预览/源码状态。切换到其他页面再回来或刷新浏览器后会自动恢复，不需要重新逐级点开；地址会同步为 `#projects/<项目ID>`。记忆保存在当前浏览器 `localStorage`（`devforge:projects:last` 与 `devforge:projects:view:<项目ID>`），换浏览器或清除站点数据后从第一个项目重新开始。
+
 ### 登录鉴权
 
 - 系统支持单账号登录。后端从环境变量或本地/服务器 `.env` 读取 `DEVFORGE_USERNAME`、`DEVFORGE_PASSWORD`、`DEVFORGE_SECRET`；同时配置了账号和密码时启用登录，未配置时保持原有的本机免登录行为（离线单元测试即走此模式）。

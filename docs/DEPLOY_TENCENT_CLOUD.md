@@ -138,6 +138,16 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **验收**：Python `pytest -q` 76 passed（新增 `tests/test_repos.py` 5 项：GitHub URL/分支校验、克隆与增量刷新、二进制排除、无 `config.worktree`、分支不存在提示）；前端 `npm test` 22/22、`npm run build` 通过；公网浏览器验收 `project-github-verification.json` / 截图 `devforge-project-github.png`（考易通已同步 `924b39a19be2`，目录树、README 预览、`easyexam-server` 识别 `mvn -B test`、Git 提交历史、手动「同步最新代码」约 1.2–1.6 秒、项目设置「保存并拉取」均通过，控制台/页面/失败请求均为 0）；公网验收脚本 27/27 通过，容器重建后 50 个任务与学习进度完整保留。首次克隆约 6 秒（12 MB），增量刷新约 1–3 秒。
 - **学习流程边界（已与用户确认）**：采用「本地写代码 + 本地跑测试；公网看代码 / 问 AI 导师 / 记进度」。云端容器只保留 Git 与 Python，不安装 JDK/Maven/MySQL，Maven 测试按钮在云端会提示环境不可用，测试仍在本地 IDE 运行；项目中心安全过滤保持原规则（隐藏 `database` 等目录），不因此放宽。
 
+### 2026-12-26 项目中心：切页与刷新状态记忆
+
+- **问题**：原 `Projects.vue` 把当前项目、标签页、目录、文件等状态放在组件内 `ref`，切到其他页面再返回时组件重建、侧栏链接不带项目 ID，会回到第一个项目根目录并清空已打开文件；刷新浏览器同样丢失。
+- **改动（`src/pages/Projects.vue`）**：
+  - 用 `localStorage` 记住上次项目（`devforge:projects:last`）和每个项目的视图（`devforge:projects:view:<项目ID>`，包含 `tab/folder/file/part/gitTab/docId/currentRun/preview`）；无 URL 项目参数时优先恢复上次项目，并把地址改为 `#projects/<项目ID>`。
+  - 新增 `restoreView()`：先恢复目录树，再按需加载已打开文件（含分页）和 Git 审查面板；原目录失效时自动回退根目录并清空文件。修复了恢复流程与 `inspect()` 共用序号导致加载完目录就提前返回、源码面板空白的问题。
+  - `inspect()` 返回是否真正应用，切页/快速操作时不会用旧的恢复任务覆盖新选择；`saveProject` / `syncRepo` 后沿用恢复逻辑。
+- **验证**：`npm test` 22/22、`npm run build` 通过；公网前端已更新为 `assets/index-DOw-qtjT.js`。浏览器脚本 `verify_project_memory.js`（`docs/evidence/deploy/project-memory-verification.json`）`ok=true`：打开考易通 `easyexam-server/pom.xml` 后切到 AI 导师再返回、刷新页面，以及切到 Git 审查再切走返回，项目/标签/目录/文件/选中项和 Monaco 源码内容均恢复，控制台/页面/失败请求均为 0；截图 `docs/evidence/deploy/devforge-project-memory.png`。
+- **部署备份**：前端改前备份 `/opt/devforge/backup/projects-memory-20261226/web`，中间版本备份 `.../web-r1`；仅更新 `/opt/devforge/web`，未改后端与容器。
+
 ### 2026-12-26 项目中心：本机桥接（已停用，由 GitHub 源码同步替代）
 
 - 历史记录：曾新增 `backend/bridge.py` 与 `启动本机桥接.bat`，通过 Windows 计划任务 `DevForgeBridge` 自动启动 `127.0.0.1:8791` 桥接，公网页面直连本机读取目录；已按用户要求整体替换为上一节的 GitHub 源码同步，相关文件、任务与配置均已移除。

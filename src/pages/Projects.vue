@@ -12,7 +12,10 @@ const tabs = [
   ['docs', '项目资料', Library], ['tasks', '关联任务', ClipboardList],
 ] as const
 const meta: Record<string,any> = { exam:[GraduationCap,'--accent'], food:[Leaf,'--green'], oss:[Braces,'--blue'], capstone:[BriefcaseBusiness,'--amber'] }
-const project = computed<any>(() => s.projects.find((item:any) => item.id === f.param) || s.projects[0])
+const LAST_PROJECT='devforge:projects:last'
+function readLastProject(){ try{ return localStorage.getItem(LAST_PROJECT)||'' }catch{ return '' } }
+const lastProject=readLastProject()
+const project = computed<any>(() => s.projects.find((item:any) => item.id === f.param) || s.projects.find((item:any) => item.id === lastProject) || s.projects[0])
 const id = computed(() => project.value?.id || '')
 const tasks = computed(() => f.tasks.filter(t => t.project === id.value))
 const runs = computed(() => s.runs.filter((r:any) => r.project === id.value))
@@ -100,24 +103,24 @@ async function saveProject() {
     await f.save({projects:list})
     modal.value = ''
     if (action === 'project') {
-      if (id.value === item.id) reset()
+      if (id.value === item.id) await restoreView()
       else f.go('projects', item.id)
     } else if (action === 'remove-project') f.go('projects', list[0]?.id)
     f.toast(cloud.value && action === 'project' && item.repo_url ? '已保存并从 GitHub 同步最新代码' : '已更新项目资料','success')
   } catch (e:any) { f.toast(e.message,'error') }
   finally { saving.value = false; syncing.value = false }
 }
-async function inspect(kind:'tree'|'file'|'git', path='', piece=0) {
+async function inspect(kind:'tree'|'file'|'git', path='', piece=0, keepFile=false): Promise<boolean> {
   const token = ++seq
   error.value = ''
   loading.value = true
   try {
     const value:any = await api(repo.value + '/' + kind + '?path=' + encodeURIComponent(path) + '&part=' + piece)
-    if (seq !== token) return
+    if (seq !== token) return false
     if (kind === 'tree') {
       tree.value = value
       folder.value = path
-      file.value = ''
+      if (!keepFile) file.value = ''
     } else if (kind === 'file') {
       if (file.value !== path) preview.value = path.toLowerCase().endsWith('.md')
       source.value = value
@@ -125,21 +128,65 @@ async function inspect(kind:'tree'|'file'|'git', path='', piece=0) {
       part.value = piece
       selected.value = ''
     } else git.value = value
+    return true
   } catch(e:any) {
     if (token === seq) error.value = e.message
+    return token === seq
   } finally { if (token === seq) loading.value = false }
 }
-function reset() {
-  ++seq
-  tab.value = 'files'
-  tree.value = {items:[],commands:{}}
-  folder.value = file.value = error.value = docId.value = currentRun.value = modal.value = ''
-  git.value = null
-  loading.value = false
-  if (hasSource.value) void inspect('tree')
+type SavedView = { tab?:string; folder?:string; file?:string; part?:number; gitTab?:string; docId?:string; currentRun?:string; preview?:boolean }
+const viewKey=(pid:string)=>'devforge:projects:view:'+pid
+function readView(pid:string):SavedView {
+  try { return JSON.parse(localStorage.getItem(viewKey(pid))||'{}')||{} } catch { return {} }
 }
-watch(id, reset)
-onMounted(reset)
+let restoring=false, restoreRun=0
+function persistView(){
+  if(restoring||!id.value)return
+  try {
+    localStorage.setItem(LAST_PROJECT,id.value)
+    localStorage.setItem(viewKey(id.value),JSON.stringify({
+      tab:tab.value,folder:folder.value,file:file.value,part:part.value,gitTab:gitTab.value,
+      docId:docId.value,currentRun:currentRun.value,preview:preview.value
+    }))
+  } catch {}
+}
+async function restoreView(){
+  const run=++restoreRun, pid=id.value, saved=readView(pid)
+  restoring=true
+  error.value='';loading.value=false
+  tab.value=tabs.some(t=>t[0]===saved.tab)?saved.tab!:'files'
+  gitTab.value=saved.gitTab&&Object.prototype.hasOwnProperty.call(gitLabels,saved.gitTab)?saved.gitTab:'status'
+  docId.value=saved.docId||''
+  currentRun.value=saved.currentRun||''
+  folder.value=saved.folder||''
+  file.value='';source.value={}
+  part.value=Math.max(0,Number(saved.part)||0)
+  preview.value=saved.preview ?? /\.md$/i.test(saved.file||'')
+  modal.value='';git.value=null
+  tree.value={items:[],commands:{}}
+  const still=()=>run===restoreRun&&id.value===pid
+  const stop=()=>{ if(still())restoring=false }
+  if(!pid){restoring=false;return}
+  try { localStorage.setItem(LAST_PROJECT,pid) } catch {}
+  if(!f.param) history.replaceState(null,'','#projects/'+encodeURIComponent(pid))
+  if(!hasSource.value){restoring=false;persistView();return}
+  const wantTab=tab.value,wantPart=part.value,wantFolder=folder.value
+  let wantFile=saved.file||''
+  if(!(await inspect('tree',wantFolder,0,true))||!still())return stop()
+  if(error.value&&wantFolder){
+    error.value=''
+    if(!(await inspect('tree','',0,true))||!still())return stop()
+    if(!error.value){folder.value='';file.value='';wantFile=''}
+  }
+  if(wantFile&&(!(await inspect('file',wantFile,wantPart))||!still()))return stop()
+  if(wantTab==='git'&&hasSource.value&&(!(await inspect('git'))||!still()))return stop()
+  preview.value=saved.preview ?? /\.md$/i.test(file.value)
+  restoring=false
+  persistView()
+}
+watch(id,()=>{ void restoreView() })
+onMounted(()=>{ void restoreView() })
+watch([tab,folder,file,part,preview,gitTab,docId,currentRun],persistView,{flush:'post'})
 async function syncRepo() {
   if (syncing.value || !project.value?.repo_url) return
   syncing.value = true
@@ -148,7 +195,7 @@ async function syncRepo() {
     const raw = displayRepo.value
     const result = await api('/api/repos/sync', {id:id.value, url:'https://github.com/' + raw, branch:project.value.repo_branch || 'main'})
     await f.refresh()
-    reset()
+    await restoreView()
     f.toast('已同步最新代码：' + result.repo_commit + ' · ' + result.repo_branch)
   } catch (e:any) {
     error.value = e.message
