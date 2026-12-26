@@ -2,8 +2,12 @@
 import {computed,ref,nextTick,watch,onMounted,onBeforeUnmount} from 'vue'
 import {Plus,Send,Trash2,Bookmark,Square,Brain,Settings2,History,X,ImagePlus} from 'lucide-vue-next'
 import {roles} from './incidents'
+import {DEEPSEEK_MODELS} from '../models'
 import {useForge,markdown,uid,created,plusDays,api,apiUrl,base} from '../store'
 const f=useForge(),s=f.s
+const MODEL_KEY='devforge:mentor:model'
+const validModel=(id:string)=>DEEPSEEK_MODELS.some(m=>m.id===id)
+const preferredModel=()=>{try{const saved=localStorage.getItem(MODEL_KEY)||'';if(validModel(saved))return saved}catch{}return validModel(s.settings?.model||'')?s.settings.model:DEEPSEEK_MODELS[0]!.id}
 const ACTIVE_KEY='devforge:mentor:active', DRAFT_KEY='devforge:mentor:draft:', NEW_CHAT='new'
 const draftKey=(id:string)=>DRAFT_KEY+(id||NEW_CHAT)
 function readDraft(id:string){try{return localStorage.getItem(draftKey(id))||''}catch{return ''}}
@@ -24,7 +28,9 @@ const roleDuty=computed(()=>roles.find(r=>r.name===role.value)?.duty||'')
 const role=ref(f.prompt?f.role:chat.value?.role||'技术导师'),mode=ref(chat.value?.mode||'教学'),hint=ref(chat.value?.hint||0)
 const taskId=ref(chat.value?.taskId||f.task.id)
 const task=computed(()=>f.tasks.find(t=>t.id===taskId.value)||f.task)
-const draft=ref(f.prompt||readDraft(selected.value)),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=ref(s.configured),historyOpen=ref(false)
+const draft=ref(f.prompt||readDraft(selected.value)),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=computed(()=>s.configured),historyOpen=ref(false)
+const chatModel=()=>chat.value?.model&&validModel(chat.value.model)?chat.value.model:preferredModel()
+const model=ref(chatModel()),modelInfo=computed(()=>DEEPSEEK_MODELS.find(m=>m.id===model.value)||DEEPSEEK_MODELS[0]!)
 let activeDraftKey=draftKey(selected.value), suppressDraftWrite=false
 function saveActiveChat(){try{localStorage.setItem(ACTIVE_KEY,selected.value||NEW_CHAT)}catch{}}
 function loadDraftFor(id:string){
@@ -37,6 +43,10 @@ saveActiveChat()
 watch(draft,v=>{if(!suppressDraftWrite)writeDraft(activeDraftKey,v)},{flush:'sync',immediate:true})
 const MAX_ATTACH=4
 const attachments=ref<{id:string,data:string,name:string}[]>([])
+watch(model,id=>{
+ try{localStorage.setItem(MODEL_KEY,id)}catch{}
+ if(modelInfo.value.vision===false&&attachments.value.length){attachments.value=[];f.toast('DeepSeek-V4-Pro 仅支持文本，已移除图片附件','info')}
+})
 const fileInput=ref<HTMLInputElement>()
 const lightbox=ref('')
 const canSend=computed(()=>!busy.value&&(!!draft.value.trim()||attachments.value.length>0))
@@ -47,14 +57,13 @@ function scroll(){nextTick(()=>{if(feed.value)feed.value.scrollTop=feed.value.sc
 function open(id='', discardDraft=false){
  if(busy.value)return
  if(!discardDraft)writeDraft(activeDraftKey,draft.value)
- selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;mode.value=chat.value?.mode||'教学';hint.value=chat.value?.hint||0
+ selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;mode.value=chat.value?.mode||'教学';hint.value=chat.value?.hint||0;model.value=chatModel()
  if(discardDraft)try{localStorage.removeItem(draftKey(id))}catch{}
  loadDraftFor(id);saveActiveChat();attachments.value=[];historyOpen.value=false;scroll()
 }
 function newChat(){open()}
 function onKey(e:KeyboardEvent){if(e.key==='Escape'){historyOpen.value=false;lightbox.value=''}}
 watch(()=>f.param,id=>open(id))
-watch(cloud,on=>{if(!on&&attachments.value.length){attachments.value=[];f.toast('已切回本地课程模式，图片附件已移除')}})
 onMounted(()=>{scroll();window.addEventListener('keydown',onKey)})
 onBeforeUnmount(()=>window.removeEventListener('keydown',onKey))
 function pickImage(){fileInput.value?.click()}
@@ -73,6 +82,7 @@ async function compressImage(file:File){
 }
 async function addFiles(files:File[]|FileList){
  if(!cloud.value||busy.value)return
+ if(!modelInfo.value.vision){f.toast('DeepSeek-V4-Pro 仅支持文本，请切换到 DeepSeek-V4.1-Flash 后再添加图片','error');return}
  const images=Array.from(files).filter(file=>file.type.startsWith('image/'))
  if(!images.length)return
  const room=MAX_ATTACH-attachments.value.length
@@ -87,9 +97,16 @@ function onPick(e:Event){const input=e.target as HTMLInputElement;if(input.files
 function onPaste(e:ClipboardEvent){
  if(!cloud.value||busy.value||!e.clipboardData)return
  const files=Array.from(e.clipboardData.items).filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter((x):x is File=>!!x)
- if(files.length){e.preventDefault();addFiles(files)}
+ if(!files.length)return
+ e.preventDefault()
+ if(!modelInfo.value.vision){f.toast('DeepSeek-V4-Pro 仅支持文本，请切换到 DeepSeek-V4.1-Flash 后再粘贴图片','error');return}
+ addFiles(files)
 }
-function onDrop(e:DragEvent){if(cloud.value&&!busy.value&&e.dataTransfer?.files?.length)addFiles(e.dataTransfer.files)}
+function onDrop(e:DragEvent){
+ if(!cloud.value||busy.value||!e.dataTransfer?.files?.length)return
+ if(!modelInfo.value.vision){f.toast('DeepSeek-V4-Pro 仅支持文本，请切换到 DeepSeek-V4.1-Flash 后再添加图片','error');return}
+ addFiles(e.dataTransfer.files)
+}
 function removeAttachment(id:string){attachments.value=attachments.value.filter(a=>a.id!==id)}
 function local(q:string){
  const t=task.value
@@ -116,11 +133,11 @@ async function send(){
   id=selected.value||uid()
   if(selected.value!==id){activeDraftKey=draftKey(id);selected.value=id;saveActiveChat()}
   history=chat.value?.messages||[]
-  c={id,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value,...(imageData.length?{images:imageData}:{})}]}
+  c={id,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,model:model.value,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value,...(imageData.length?{images:imageData}:{})}]}
   await persist();selected.value=id;scroll()
   if(cloud.value){
    const cleanHistory=history.slice(-12).map((m:any)=>({role:m.role,content:m.content,...(m.role==='user'&&m.images?.length?{images:m.images}:{})}))
-   const res=await fetch(apiUrl('/api/chat'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,history:cleanHistory,images:imageData,pro:['高级工程师','技术负责人'].includes(role.value)}),signal:ctrl.signal})
+   const res=await fetch(apiUrl('/api/chat'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,model:model.value,history:cleanHistory,images:imageData,pro:['高级工程师','技术负责人'].includes(role.value)}),signal:ctrl.signal})
    if(!res.ok||!res.body)throw Error('请求失败，请检查输入长度或本地服务。')
    const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
    let buffer='',done=false
@@ -137,7 +154,7 @@ async function send(){
    }
    if(!done)throw Error('回复中断，请重试')
   }else live.value=local(text)
-  c.messages.push({role:'assistant',content:live.value,source:cloud.value?role.value+' · '+mode.value+'模式 · DeepSeek':'本地课程检索'})
+  c.messages.push({role:'assistant',content:live.value,source:cloud.value?role.value+' · '+mode.value+'模式 · '+modelInfo.value.name:'本地课程检索'})
   await persist()
   if(cloud.value)s.usage=(await api('/api/state')).usage
  }catch(e:any){
@@ -229,7 +246,7 @@ async function remove(){
       </article>
      </template>
      <article v-if="busy" class="msg assistant streaming">
-      <div class="msg-meta">{{cloud?role+' · '+mode+'模式 · DeepSeek':'课程助手'}}</div>
+      <div class="msg-meta">{{cloud?role+' · '+mode+'模式 · '+modelInfo.name:'课程助手'}}</div>
       <div class="prose" v-html="markdown(live||'正在整理回复…')"></div>
      </article>
     </div>
@@ -243,16 +260,16 @@ async function remove(){
       </div>
       <span class="attachment-count">{{attachments.length}} / {{MAX_ATTACH}}</span>
      </div>
-     <textarea v-model="draft" :disabled="busy" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();send()}}" @paste="onPaste" :placeholder="cloud?'向'+role+'提问，或粘贴图片…（Shift + Enter 换行）':'发消息…（Shift + Enter 换行）'" aria-label="发送消息"></textarea>
+     <textarea v-model="draft" :disabled="busy" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();send()}}" @paste="onPaste" :placeholder="cloud?(modelInfo.vision?'向'+role+'提问，或粘贴图片…（Shift + Enter 换行）':'向'+role+'提问（'+modelInfo.name+' 仅支持文本，Shift + Enter 换行）'):'发消息…（Shift + Enter 换行）'" aria-label="发送消息"></textarea>
      <div class="composer-bar">
       <div class="chips">
        <input ref="fileInput" class="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden @change="onPick">
-       <button type="button" class="attach-btn" :disabled="busy||!cloud||attachments.length>=MAX_ATTACH" :title="!cloud?'开启 DeepSeek 在线回答后可添加图片':'添加图片（支持粘贴/拖拽，最多 4 张；含图片时由 deepseek-flash 理解）'" aria-label="添加图片" @click="pickImage"><ImagePlus :size="16"/></button>
+       <button type="button" class="attach-btn" :disabled="busy||!cloud||!modelInfo.vision||attachments.length>=MAX_ATTACH" :title="!cloud?'配置 DeepSeek 后可添加图片':!modelInfo.vision?modelInfo.name+' 仅支持文本，切换到 DeepSeek-V4.1-Flash 可添加图片':'添加图片（支持粘贴/拖拽，最多 4 张；由 DeepSeek-V4.1-Flash 理解）'" aria-label="添加图片" @click="pickImage"><ImagePlus :size="16"/></button>
        <select v-model="role" :disabled="busy||!cloud" aria-label="导师角色" :title="role+'：'+roleDuty"><option v-for="r in roles" :key="r.name">{{r.name}}</option></select>
        <select v-model="mode" aria-label="指导模式" :title="'当前模式：'+mode+'模式 - '+modeNotes[mode]"><option v-for="m in ['教学','引导','工作']" :key="m" :value="m">{{m}}模式</option></select>
        <select v-model="taskId" class="task" aria-label="任务上下文" title="任务上下文"><option v-for="t in f.tasks" :key="t.id" :value="t.id">{{t.id}} · {{t.title}}</option></select>
        <select v-model="hint" aria-label="分级提示" title="分级提示"><option v-for="(v,i) in ['自动指导','1 · 方向','2 · 原理','3 · 关键代码','4 · 完整讲解']" :key="v" :value="i">{{v}}</option></select>
-       <label class="toggle-chip" :class="{on:cloud}" title="使用 DeepSeek 在线回答"><input type="checkbox" :disabled="!s.configured||busy" v-model="cloud"><span>DeepSeek</span></label>
+       <select v-model="model" class="model-select" :disabled="!s.configured||busy" aria-label="选择模型" :title="'当前模型：'+modelInfo.name+'（'+modelInfo.note+'）'"><option v-for="m in DEEPSEEK_MODELS" :key="m.id" :value="m.id">{{m.name}}</option></select>
       </div>
       <div class="send-area">
        <button v-if="busy" class="btn stop-btn" @click="stop"><Square/>停止</button>
@@ -260,7 +277,7 @@ async function remove(){
       </div>
      </div>
     </div>
-    <p class="composer-foot muted">{{cloud?role+' · '+roleDuty+' ｜ '+mode+'模式 · '+modeNotes[mode]+' ｜ 图片和对话将发送至 DeepSeek，请先移除敏感信息。':'离线模式按任务和关键词展示内置讲义，配置 DeepSeek 后可进行自由问答。'}}</p>
+    <p class="composer-foot muted">{{cloud?role+' · '+roleDuty+' ｜ '+mode+'模式 · '+modeNotes[mode]+' ｜ '+modelInfo.name+'（'+modelInfo.note+'）；对话将发送至 DeepSeek，请先移除敏感信息。':'离线模式按任务和关键词展示内置讲义，配置 DeepSeek 后可进行自由问答。'}}</p>
    </div>
   </section>
  </div>
@@ -352,6 +369,7 @@ async function remove(){
 .chips select:hover{background:var(--raised)}
 .chips select:focus-visible{outline:1px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:1px}
 .chips select.task{max-width:260px;color:var(--lilac);background:color-mix(in srgb,var(--accent) 9%,transparent);padding:0 8px}
+.chips select.model-select{max-width:210px;color:var(--lilac);background:color-mix(in srgb,var(--accent) 11%,transparent);padding:0 8px;font-weight:500}
 .chips select:disabled{opacity:.55;cursor:not-allowed}
 .toggle-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:1px solid transparent;border-radius:8px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
 .toggle-chip:hover{background:var(--raised)}

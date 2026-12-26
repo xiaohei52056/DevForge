@@ -304,6 +304,31 @@ def test_stream_usage_accounting_and_cache(client, monkeypatch):
     assert len(calls) == 1 and len(db.get("usage")) == 1
 
 
+def test_explicit_model_selection(client, monkeypatch):
+    settings = db.get("settings")
+    calls = mock_provider(monkeypatch, [
+        chunk("PRO"), {"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 20}}, "[DONE]",
+    ])
+    reply = send(client, "ai", {"prompt": "选专业模型", "model": "deepseek-v4-pro"})
+    assert reply["text"] == "PRO" and calls[0]["model"] == "deepseek-v4-pro"
+    usage, = db.get("usage")
+    assert usage["model"] == "deepseek-v4-pro"
+    assert usage["cost"] == pytest.approx((100 * settings["proIn"] + 20 * settings["proOut"]) / 1_000_000)
+
+    calls = mock_provider(monkeypatch, [
+        chunk("FLASH"), {"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 20}}, "[DONE]",
+    ])
+    reply = send(client, "ai", {"prompt": "选快速模型", "model": "deepseek-flash", "pro": True, "role": "高级工程师"})
+    assert reply["text"] == "FLASH" and calls[0]["model"] == "deepseek-flash"
+    usage = db.get("usage")[0]
+    assert usage["model"] == "deepseek-flash"
+    assert usage["cost"] == pytest.approx((100 * settings["inPrice"] + 20 * settings["outPrice"]) / 1_000_000)
+
+    send(client, "ai", {"prompt": "未知模型", "model": "deepseek-unknown"}, 400)
+    send(client, "ai", {"prompt": "专业模型看图", "model": "deepseek-v4-pro", "images": ["data:image/png;base64,cG5n"]}, 400)
+    assert settings["model"] == "deepseek-flash" and settings["pro"] == "deepseek-v4-pro"
+
+
 def test_usage_limit_stops_before_call(client, monkeypatch):
     calls = mock_provider(monkeypatch, [])
     settings = {**db.get("settings"), "budget": 0}

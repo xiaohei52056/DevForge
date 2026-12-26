@@ -82,8 +82,8 @@ def validate(body, allowed):
             if not (type(v['tokens']) is int and 128<=v['tokens']<=16000 and type(v['limit']) is int and
                     2000<=v['limit']<=100000 and 0<=v['budget']<=100000 and
                     all(0<v[field]<10000 for field in ('inPrice','outPrice','proIn','proOut')) and
-                    all(v[field].strip() for field in ('model','pro'))):
-                raise HTTPException(400,'检查预算、模型、单价和上下文上限。')
+                    all(v[field] in ai.MODELS for field in ('model','pro'))):
+                raise HTTPException(400,'检查预算、模型（仅支持 DeepSeek-V4.1-Flash / DeepSeek-V4-Pro）、单价和上下文上限。')
         if k=='profile' and (not v['name'].strip() or not v['goal'].strip() or not 0<v['hours']<=24):
             raise HTTPException(400,'请填写昵称、职业目标和有效学习时长。')
         if k=='custom' and any(not isinstance(t,dict) or not set(TASKS[0]).issubset(t) for t in v):

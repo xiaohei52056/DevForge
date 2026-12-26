@@ -2,6 +2,7 @@
 import {ref,computed,watch} from 'vue'
 import {useForge,api,uid,created,download,today,logout} from '../store'
 import {Save,Trash2,Download,Plus,Check,LogOut} from 'lucide-vue-next'
+import {DEEPSEEK_MODELS} from '../models'
 const f=useForge(),s=f.s
 const tabs:Record<string,string>={profile:'个人档案',api:'DeepSeek 与预算',memory:'长期记忆',data:'数据管理'}
 const tab=ref(f.param||'profile'),profile=ref({...s.profile}),settings=ref({...s.settings}),key=ref(''),memo=ref(''),reset=ref(''),busy=ref(false)
@@ -52,8 +53,10 @@ async function clear(){
    <div class="between"><h2>DeepSeek API</h2><span class="tag" :class="s.configured?'green':'amber'">{{s.envKey?'环境变量管理':s.configured?'已配置':'未配置'}}</span></div>
    <label v-if="!s.envKey" class="field">API Key<input type="password" v-model="key" autocomplete="off" :placeholder="s.configured?'已保存，留空保持不变':'sk-…'"></label>
    <div class="between"><p class="muted small">密钥仅由本机后端保管，不包含在备份里。调用时会向 DeepSeek 发送问题和相关上下文。</p><button v-if="s.configured&&!s.envKey" class="btn danger sm" @click="removeKey">移除密钥</button></div>
-   <div class="grid"><label v-for="[field,label] of [['model','教学模型'],['pro','评审与面试模型']]" :key="field" class="field">{{label}}<input v-model="settings[field]"></label>
-    <label v-for="[field,label] of [['budget','月预算（元，0 暂停付费调用）'],['limit','上下文上限（2,000 ~ 100,000 字符）'],['tokens','单次输出上限（128 ~ 16,000 tokens）'],['inPrice','教学输入单价'],['outPrice','教学输出单价'],['proIn','评审输入单价'],['proOut','评审输出单价']]" :key="field" class="field">{{label}}<input type="number" v-model.number="settings[field]" min="0" step="any"></label>
+   <div class="grid">
+    <label class="field">教学模型<select v-model="settings.model"><option v-for="m in DEEPSEEK_MODELS" :key="m.id" :value="m.id">{{m.name}} · {{m.note}}</option></select></label>
+    <label class="field">评审与面试模型<select v-model="settings.pro"><option v-for="m in DEEPSEEK_MODELS" :key="m.id" :value="m.id">{{m.name}} · {{m.note}}</option></select></label>
+    <label v-for="[field,label] of [['budget','月预算（元，0 暂停付费调用）'],['limit','上下文上限（2,000 ~ 100,000 字符）'],['tokens','单次输出上限（128 ~ 16,000 tokens）'],['inPrice','DeepSeek-V4.1-Flash 输入单价'],['outPrice','DeepSeek-V4.1-Flash 输出单价'],['proIn','DeepSeek-V4-Pro 输入单价'],['proOut','DeepSeek-V4-Pro 输出单价']]" :key="field" class="field">{{label}}<input type="number" v-model.number="settings[field]" min="0" step="any"></label>
    </div>
    <label><input type="checkbox" v-model="settings.cache"> 缓存相同上下文的重复问题</label>
    <p class="muted small">单价按每百万 tokens 人民币计，默认按高峰价保守估算，不抵扣供应商缓存折扣。实际扣款以 <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noopener">DeepSeek 账单</a> 为准。</p>

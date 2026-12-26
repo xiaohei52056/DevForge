@@ -18,6 +18,10 @@ from . import db
 
 router = APIRouter(prefix='/api')
 ENDPOINT = 'https://api.deepseek.com/chat/completions'
+MODELS = {
+    'deepseek-flash': {'name': 'DeepSeek-V4.1-Flash', 'vision': True},
+    'deepseek-v4-pro': {'name': 'DeepSeek-V4-Pro', 'vision': False},
+}
 
 
 def vault():
@@ -144,6 +148,7 @@ class Query(BaseModel):
     images: list[str] = Field(default_factory=list, max_length=4)
     taskId: str = ''
     pro: bool = False
+    model: str = Field(default='', max_length=40)
     private: bool = False
     cache: bool = True
 
@@ -248,9 +253,13 @@ async def stream(q: Query):
     cfg = db.get('settings')
     messages = context(q,cfg)
     vision = image_count(messages) > 0
-    use_pro = q.pro and not vision
-    model = 'deepseek-flash' if vision else cfg['pro' if use_pro else 'model']
-    price_in, price_out = (cfg['proIn'],cfg['proOut']) if use_pro else (cfg['inPrice'],cfg['outPrice'])
+    requested = q.model or cfg['pro' if q.pro else 'model']
+    if requested not in MODELS:
+        raise HTTPException(400,'不支持的模型，请选择 DeepSeek-V4.1-Flash（deepseek-flash）或 DeepSeek-V4-Pro（deepseek-v4-pro）。')
+    if q.model == 'deepseek-v4-pro' and vision:
+        raise HTTPException(400,'DeepSeek-V4-Pro 不支持图片理解，请切换到 DeepSeek-V4.1-Flash。')
+    model = 'deepseek-flash' if vision else requested
+    price_in, price_out = (cfg['proIn'],cfg['proOut']) if model == 'deepseek-v4-pro' else (cfg['inPrice'],cfg['outPrice'])
     payload = {'model':model, 'messages':messages, 'stream':True, 'stream_options':{'include_usage':True},
                'max_tokens':cfg['tokens'], 'thinking':{'type':'disabled'}}
     fingerprint = hashlib.sha256(db.encode(payload).encode()).hexdigest()

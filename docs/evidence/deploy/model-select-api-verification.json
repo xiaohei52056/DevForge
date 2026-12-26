@@ -1,0 +1,25 @@
+{
+  "deepseek-flash": {
+    "status": 200,
+    "reply": "OK",
+    "detail": ""
+  },
+  "deepseek-v4-pro": {
+    "status": 200,
+    "reply": "OK",
+    "detail": ""
+  },
+  "recent_usage_models": [
+    "deepseek-v4-pro",
+    "deepseek-flash"
+  ],
+  "invalid_model": {
+    "status": 400,
+    "detail": "不支持的模型，请选择 DeepSeek-V4.1-Flash（deepseek-flash）或 DeepSeek-V4-Pro（deepseek-v4-pro）。"
+  },
+  "pro_with_image": {
+    "status": 400,
+    "detail": "DeepSeek-V4-Pro 不支持图片理解，请切换到 DeepSeek-V4.1-Flash。"
+  },
+  "ok": true
+}

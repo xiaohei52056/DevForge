@@ -1,0 +1,38 @@
+{
+  "started_at": "2026-12-26T13:22:42.175Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "options": [
+    "DeepSeek-V4.1-Flash",
+    "DeepSeek-V4-Pro"
+  ],
+  "initial_model": "deepseek-flash",
+  "flash_state": {
+    "attach_disabled": false,
+    "footer": "技术导师 · 原理讲解 · 专项辅导 ｜ 教学模式 · 原理讲解、例子与检查题 ｜ DeepSeek-V4.1-Flash（多模态 · 支持图片）；对话将发送至 DeepSeek，请先移除敏感信息。"
+  },
+  "pro_state": {
+    "stored": "deepseek-v4-pro",
+    "attach_disabled": true,
+    "attach_title": "DeepSeek-V4-Pro 仅支持文本，切换到 DeepSeek-V4.1-Flash 可添加图片",
+    "footer": "技术导师 · 原理讲解 · 专项辅导 ｜ 教学模式 · 原理讲解、例子与检查题 ｜ DeepSeek-V4-Pro（深度推理 · 仅文本）；对话将发送至 DeepSeek，请先移除敏感信息。",
+    "placeholder": "向技术导师提问（DeepSeek-V4-Pro 仅支持文本，Shift + Enter 换行）"
+  },
+  "after_reload": "deepseek-v4-pro",
+  "flash_again": {
+    "attach_disabled": false,
+    "footer": "技术导师 · 原理讲解 · 专项辅导 ｜ 教学模式 · 原理讲解、例子与检查题 ｜ DeepSeek-V4.1-Flash（多模态 · 支持图片）；对话将发送至 DeepSeek，请先移除敏感信息。"
+  },
+  "sent_payload": {
+    "model": "deepseek-v4-pro",
+    "role": "技术导师",
+    "has_prompt": true
+  },
+  "reply": {
+    "meta": "技术导师 · 教学模式 · DeepSeek-V4-Pro",
+    "text": "OK"
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": [],
+  "ok": true
+}

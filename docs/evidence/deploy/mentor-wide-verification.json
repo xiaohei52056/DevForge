@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-26T12:15:49.518Z",
+  "started_at": "2026-12-26T13:22:54.715Z",
   "url": "http://134.175.132.41/DevForge/",
   "viewports": {
     "1366x768": {
@@ -21,9 +21,9 @@
       },
       "thread": {
         "x": 265,
-        "y": 49,
+        "y": -4143,
         "w": 1053,
-        "h": 664
+        "h": 4885
       },
       "composer": {
         "x": 249,
@@ -38,8 +38,8 @@
         "h": 119
       },
       "feedScrollable": true,
-      "feedScrollTop": 98,
-      "feedScrollHeight": 686,
+      "feedScrollTop": 4290,
+      "feedScrollHeight": 4907,
       "feedClientHeight": 456,
       "layoutChildren": [
         "chat"
@@ -74,9 +74,9 @@
       },
       "thread": {
         "x": 264,
-        "y": 49,
+        "y": -4143,
         "w": 969,
-        "h": 664
+        "h": 4999
       },
       "composer": {
         "x": 249,
@@ -91,8 +91,8 @@
         "h": 119
       },
       "feedScrollable": true,
-      "feedScrollTop": 98,
-      "feedScrollHeight": 686,
+      "feedScrollTop": 4290,
+      "feedScrollHeight": 5021,
       "feedClientHeight": 408,
       "layoutChildren": [
         "chat"
@@ -147,11 +147,20 @@
           "label": "分级提示",
           "inside": true,
           "value": "0"
+        },
+        {
+          "label": "选择模型",
+          "inside": true,
+          "value": "deepseek-flash"
         }
       ],
-      "toggle": {
+      "model": {
         "inside": true,
-        "text": "DeepSeek"
+        "value": "deepseek-flash",
+        "options": [
+          "DeepSeek-V4.1-Flash",
+          "DeepSeek-V4-Pro"
+        ]
       },
       "send": {
         "inside": true,
@@ -179,9 +188,9 @@
       },
       "thread": {
         "x": 269,
-        "y": 49,
+        "y": -4143,
         "w": 1120,
-        "h": 664
+        "h": 4856
       },
       "composer": {
         "x": 269,
@@ -196,8 +205,8 @@
         "h": 119
       },
       "feedScrollable": true,
-      "feedScrollTop": 98,
-      "feedScrollHeight": 686,
+      "feedScrollTop": 4290,
+      "feedScrollHeight": 4878,
       "feedClientHeight": 588,
       "layoutChildren": [
         "chat"
@@ -236,5 +245,5 @@
   },
   "errors": [],
   "ok": true,
-  "finished_at": "2026-12-26T12:15:58.516Z"
+  "finished_at": "2026-12-26T13:23:03.551Z"
 }

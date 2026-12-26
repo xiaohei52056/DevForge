@@ -89,6 +89,14 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 | 考易通回归 | `GET /` 200（575 B）、`GET /api/health` 200 `easyexam-server UP 0.3.0-day2` |
 | 公网端口探测 | 8000/8790/8080/3306/443 均 CLOSED/FILTERED；仅 80 对外开放（22 为 SSH） |
 
+### 2026-12-26 AI 私人导师：可选择 DeepSeek 最新两个模型
+
+- **范围**：把 AI 导师输入框原来的「DeepSeek」勾选开关替换为模型下拉框，固定两个选项（以服务器 API Key 实时查询 `https://api.deepseek.com/models` 确认）：`DeepSeek-V4.1-Flash`（`deepseek-flash`，多模态，支持图片理解）与 `DeepSeek-V4-Pro`（`deepseek-v4-pro`，深度推理，仅文本）。系统设置页的「教学模型 / 评审与面试模型」同步改为二选一下拉，单价标签按两个模型分别标注。
+- **前端**：新增 `src/models.ts` 作为模型清单唯一来源；`src/pages/Mentor.vue` 用 `.model-select`（`aria-label="选择模型"`）替换开关，选择写入 `localStorage`（`devforge:mentor:model`）并在会话记录中保存 `model`，刷新/切换会话后保持；请求体携带 `model`；选 Pro 时禁用图片添加按钮（附件已有图片会移除并提示），输入框占位、回复元信息与页脚均显示当前模型与能力说明。`src/pages/Settings.vue` 改为下拉选择。
+- **后端（`backend/ai.py`、`backend/main.py`）**：新增 `MODELS` 白名单与 `Query.model`；显式 `model` 优先于 `pro` 开关，未知模型返回 400；显式选择 Pro 且带图片返回 400「DeepSeek-V4-Pro 不支持图片理解，请切换到 DeepSeek-V4.1-Flash。」；未选模型且带图仍自动用 Flash；计价与缓存指纹按实际模型；设置保存校验 `model/pro` 必须属于 `MODELS`。
+- **验证**：`pytest -q` 82 passed（新增 `test_explicit_model_selection`：显式 Pro/Flash、计价、未知模型 400、Pro+图片 400）；`npm test -- --run` 22/22、`npm run build` 通过；公网前端入口更新为 `assets/index-6WqcKfPQ.js`。公网真实 API `verify_model_select_api.py`（`model-select-api-verification.json`）`ok=true`：`deepseek-flash` / `deepseek-v4-pro` 均 200 回复 `OK`，usage 记录两模型，未知模型与 Pro+图片均 400 且提示正确。浏览器 `verify_mentor_model_select.js`（`mentor-model-select-verification.json` / 截图 `devforge-mentor-model-select.png`）`ok=true`：下拉仅两项、默认 Flash、切换 Pro 后写入 localStorage 且图片按钮禁用、刷新后仍为 Pro、切回 Flash 图片按钮恢复、真实发送 payload `model=deepseek-v4-pro`、回复元信息显示「技术导师 · 教学模式 · DeepSeek-V4-Pro」，测试会话已删除，控制台/页面/失败请求 0。回归：`verify_mentor_wide.js` 含模型下拉断言 `ok=true`；`verify_mentor_draft.js` 调整为云端发送（`send_mode: cloud-model-select`）通过；公网回归 27/27。
+- **部署备份**：改前 `backend/ai.py`、`backend/main.py`、`/opt/devforge/web` 备份于 `/opt/devforge/backup/model-select-20261226/`；重建 `devforge-app:local` 并 `docker compose up -d app`，前端清空 `/opt/devforge/web` 后解压新包。
+
 ### 2026-12-26 补充修复：AI 导师发送/停止与公网 HTTP 下的 UUID
 
 - **现象**：公网 HTTP 页面在 AI 私人导师点击发送后一直显示「正在整理回复…」，再点「停止」弹出 `Cannot read properties of undefined (reading 'abort')`。

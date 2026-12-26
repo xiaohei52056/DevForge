@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T20:31:39",
+  "generated_at": "2026-12-26T21:24:08",
   "base_url": "http://134.175.132.41/DevForge/",
   "auth_enabled": true,
   "passed": 27,
@@ -39,7 +39,7 @@
       "name": "lazy_chunks",
       "ok": true,
       "detail": {
-        "checked": 47,
+        "checked": 48,
         "bad": []
       }
     },
@@ -229,7 +229,7 @@
       "ok": true,
       "detail": {
         "status": 200,
-        "seconds": 0.04,
+        "seconds": 0.52,
         "reply": "{'text': 'OK'}"
       }
     },
@@ -247,15 +247,15 @@
       "name": "usage_recorded",
       "ok": true,
       "detail": {
-        "calls": 15,
+        "calls": 25,
         "latest": {
-          "created": "2026-12-26T19:30:45",
+          "created": "2026-12-26T21:23:56",
           "role": "技术导师",
           "model": "deepseek-flash",
-          "cost": 0.001165,
+          "cost": 0.000381,
           "estimated": false,
-          "input": 1132,
-          "output": 33
+          "input": 380,
+          "output": 1
         }
       }
     },
