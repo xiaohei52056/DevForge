@@ -1,0 +1,22 @@
+{
+  "started_at": "2026-12-26T06:57:55.541Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "pageHeading": "AI 私人导师",
+  "stop_button_visible": true,
+  "toast_text": [
+    "已停止回复"
+  ],
+  "stop_button_gone": true,
+  "send_button_back": 1,
+  "draft_restored": "我该从哪里开始？",
+  "chat_requests": [
+    {
+      "method": "POST",
+      "url": "/DevForge/api/chat"
+    }
+  ],
+  "body_has_abort_error": false,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "ok": true
+}

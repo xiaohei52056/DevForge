@@ -11,7 +11,8 @@ const taskId=ref(chat.value?.taskId||f.task.id)
 const task=computed(()=>f.tasks.find(t=>t.id===taskId.value)||f.task)
 const draft=ref(f.prompt),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=ref(s.configured)
 f.prompt=''
-let controller:AbortController
+let controller:AbortController|null=null
+function stop(){controller?.abort()}
 function scroll(){nextTick(()=>{if(feed.value)feed.value.scrollTop=feed.value.scrollHeight})}
 function open(id=''){
  if(busy.value)return
@@ -33,15 +34,16 @@ async function send(){
  const text=draft.value.trim()
  if(!text||busy.value)return
  busy.value=true;live.value='';draft.value=''
- const id=selected.value||uid()
- const history=chat.value?.messages||[]
- const c={id,role:role.value,taskId:task.value.id,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value}]}
+ const ctrl=new AbortController();controller=ctrl
+ let id='',history:any[]=[],c:any=null
  const persist=()=>f.save({chats:[c,...s.chats.filter((x:any)=>x.id!==id)]})
- controller=new AbortController()
  try{
+  id=selected.value||uid()
+  history=chat.value?.messages||[]
+  c={id,role:role.value,taskId:task.value.id,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value}]}
   await persist();selected.value=id;scroll()
   if(cloud.value){
-   const res=await fetch(apiUrl('/api/chat'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,history:history.slice(-12),pro:['高级工程师','技术负责人'].includes(role.value)}),signal:controller.signal})
+   const res=await fetch(apiUrl('/api/chat'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,history:history.slice(-12),pro:['高级工程师','技术负责人'].includes(role.value)}),signal:ctrl.signal})
    if(!res.ok||!res.body)throw Error('请求失败，请检查输入长度或本地服务。')
    const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
    let buffer='',done=false
@@ -63,9 +65,9 @@ async function send(){
   if(cloud.value)s.usage=(await api('/api/state')).usage
  }catch(e:any){
   draft.value=text;f.toast(e.name==='AbortError'?'已停止回复':e.message,'error')
-  await f.save({chats:history.length?[{...c,messages:history},...s.chats.filter((x:any)=>x.id!==id)]:s.chats.filter((x:any)=>x.id!==id)})
+  if(c)await f.save({chats:history.length?[{...c,messages:history},...s.chats.filter((x:any)=>x.id!==id)]:s.chats.filter((x:any)=>x.id!==id)})
   if(!history.length)selected.value=''
- }finally{busy.value=false;live.value='';scroll()}
+ }finally{if(controller===ctrl)controller=null;busy.value=false;live.value='';scroll()}
 }
 async function keep(content:string,note=false){
  if(note)await f.save({notes:[{id:uid(),title:chat.value.title,created:created(),category:'项目经验',due:plusDays(1),interval:1,text:content},...s.notes]})
@@ -109,7 +111,7 @@ async function remove(){
     <textarea v-model="draft" :disabled="busy" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();send()}}" placeholder="输入问题或粘贴已脱敏的代码、日志，Shift + Enter 换行"></textarea>
     <div class="between wrap"><div class="row wrap"><select v-model="hint" aria-label="分级提示"><option v-for="(v,i) in ['自动指导','1 · 方向','2 · 原理','3 · 关键代码','4 · 完整讲解']" :key="v" :value="i">{{v}}</option></select>
      <label><input type="checkbox" :disabled="!s.configured||busy" v-model="cloud">DeepSeek</label></div>
-     <button v-if="busy" class="btn" @click="controller.abort()"><Square/>停止</button><button v-else class="btn primary" :disabled="!draft.trim()" @click="send"><Send/>{{cloud?'发送':'查找课程'}}</button>
+     <button v-if="busy" class="btn" @click="stop"><Square/>停止</button><button v-else class="btn primary" :disabled="!draft.trim()" @click="send"><Send/>{{cloud?'发送':'查找课程'}}</button>
     </div>
     <p class="small muted">{{cloud?'将提问、近期对话、课程和已启用的记忆发送至 DeepSeek，请先移除敏感信息。':'离线模式按任务和关键词展示内置讲义，配置 DeepSeek 后可进行自由问答。'}}</p>
    </div>

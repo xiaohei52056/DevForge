@@ -11,7 +11,16 @@ md.renderer.rules.link_open=(tokens,i,opts,_,self)=>{
   return self.renderToken(tokens,i,opts)
 }
 export const markdown=(text:string)=>md.render(text||'')
-export const uid=()=>crypto.randomUUID()
+export const uid=()=>{
+  const c=globalThis.crypto
+  if(c&&typeof c.randomUUID==='function')return c.randomUUID()
+  const b=new Uint8Array(16)
+  if(c&&typeof c.getRandomValues==='function')c.getRandomValues(b)
+  else for(let i=0;i<16;i++)b[i]=Math.floor(Math.random()*256)
+  b[6]=(b[6]!&0x0f)|0x40;b[8]=(b[8]!&0x3f)|0x80
+  const h=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)
+}
 export const today=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 export const plusDays=(n:number)=>{const d=new Date();d.setDate(d.getDate()+n);return today(d)}
 export const created=()=>today()+'T'+new Date().toTimeString().slice(0,8)

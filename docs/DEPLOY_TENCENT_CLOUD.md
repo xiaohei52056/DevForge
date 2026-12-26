@@ -89,6 +89,13 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 | 考易通回归 | `GET /` 200（575 B）、`GET /api/health` 200 `easyexam-server UP 0.3.0-day2` |
 | 公网端口探测 | 8000/8790/8080/3306/443 均 CLOSED/FILTERED；仅 80 对外开放（22 为 SSH） |
 
+### 2026-12-26 补充修复：AI 导师发送/停止与公网 HTTP 下的 UUID
+
+- **现象**：公网 HTTP 页面在 AI 私人导师点击发送后一直显示「正在整理回复…」，再点「停止」弹出 `Cannot read properties of undefined (reading 'abort')`。
+- **原因 1（主因）**：`src/store.ts` 的 `uid()` 直接调用 `crypto.randomUUID()`；该方法只在安全上下文（HTTPS 或 localhost）可用，公网纯 HTTP 下不存在，导致 `send()` 在进入 `try` 之前就抛出 `crypto.randomUUID is not a function`，`busy` 永远不复位。同时 `Mentor.vue` 的 `controller` 是普通 `let` 变量，模板中的 `controller.abort()` 拿到的是初始化时的 `undefined`，所以点击停止报第二个错误。
+- **修复**：`uid()` 改为优先 `crypto.randomUUID()`，否则使用 `crypto.getRandomValues()` 生成并设置 UUID v4 版本/变体位，再不行退回 `Math.random()`；`tests/uid.test.ts` 新增 3 项覆盖。`Mentor.vue` 把会话 id 与消息构造移入 `try`，`finally` 统一复位 `busy`/清空 `controller`；模板改为 `@click="stop"`，内部 `controller?.abort()`，并在 `finally` 仅在仍是当前 controller 时置空，避免误伤后续请求。
+- **验证**：`npm test` 22/22、`npm run build`、公网 27/27、登录浏览器验收通过；`verify_mentor_stop.js` 在公网 HTTP（非安全上下文）下拦截 `/api/chat` 模拟慢响应后点击「停止」：提示「已停止回复」、输入草稿恢复、按钮回到「发送」、无 abort/未定义报错、控制台/页面错误 0、不消耗 DeepSeek 额度。证据：`docs/evidence/deploy/mentor-stop-verification.json`、`devforge-mentor-stop.png`。
+
 ## 6. 常用运维命令（在服务器 root 下执行）
 
 ```bash

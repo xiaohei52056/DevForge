@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-26T06:33:10.844Z",
+  "started_at": "2026-12-26T06:58:09.857Z",
   "url": "http://134.175.132.41/DevForge/",
   "auth_flow": {
     "login_visible": true,
@@ -127,23 +127,13 @@
     "count": 23,
     "failed": [
       {
-        "phase": "reload",
-        "url": "/DevForge/assets/index-OqItSFVY.js",
-        "status": 304
-      },
-      {
-        "phase": "reload",
-        "url": "/DevForge/assets/index-BbPhRUGZ.css",
-        "status": 304
-      },
-      {
         "phase": "logout",
         "url": "/DevForge/assets/index-BbPhRUGZ.css",
         "status": 304
       },
       {
         "phase": "logout",
-        "url": "/DevForge/assets/index-OqItSFVY.js",
+        "url": "/DevForge/assets/index-CJuHyjwj.js",
         "status": 304
       }
     ]
