@@ -1,0 +1,309 @@
+{
+  "generated_at": "2026-12-26T14:33:45",
+  "base_url": "http://134.175.132.41/DevForge/",
+  "auth_enabled": true,
+  "passed": 27,
+  "total": 27,
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "entry_redirect",
+      "ok": true,
+      "detail": {
+        "status": 301,
+        "location": "http://134.175.132.41/DevForge/"
+      }
+    },
+    {
+      "name": "index_html",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "bytes": 473,
+        "content_type": "text/html; charset=utf-8"
+      }
+    },
+    {
+      "name": "index_assets",
+      "ok": true,
+      "detail": {
+        "count": 2,
+        "bad": [],
+        "types": {
+          "css": "text/css",
+          "js": "text/javascript"
+        }
+      }
+    },
+    {
+      "name": "lazy_chunks",
+      "ok": true,
+      "detail": {
+        "checked": 46,
+        "bad": []
+      }
+    },
+    {
+      "name": "bundle_has_login_ui",
+      "ok": true,
+      "detail": {
+        "logout_label": true,
+        "login_endpoint": true
+      }
+    },
+    {
+      "name": "public_svgs",
+      "ok": true,
+      "detail": {
+        "forge.svg": 200,
+        "avatar.svg": 200,
+        "core.svg": 200,
+        "mentor.svg": 200
+      }
+    },
+    {
+      "name": "api_health_public",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "app": "DevForge",
+          "version": "1.0.0"
+        },
+        "cache": "no-store",
+        "xfo": "DENY",
+        "xcto": "nosniff"
+      }
+    },
+    {
+      "name": "auth_session_anonymous",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "enabled": true,
+          "authenticated": false,
+          "user": ""
+        }
+      }
+    },
+    {
+      "name": "anonymous_api_blocked",
+      "ok": true,
+      "detail": {
+        "/DevForge/api/state": {
+          "status": 401,
+          "detail": "请先登录。"
+        },
+        "/DevForge/api/export": {
+          "status": 401,
+          "detail": "请先登录。"
+        },
+        "/DevForge/api/projects/labs": {
+          "status": 401,
+          "detail": "请先登录。"
+        },
+        "/DevForge/api/time": {
+          "status": 401,
+          "detail": "请先登录。"
+        },
+        "/DevForge/api/ai": {
+          "status": 401,
+          "detail": "请先登录。"
+        },
+        "/DevForge/api/chat": {
+          "status": 401,
+          "detail": "请先登录。"
+        },
+        "/DevForge/api/key": {
+          "status": 401,
+          "detail": "请先登录。"
+        }
+      }
+    },
+    {
+      "name": "tampered_cookie_rejected",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "cross_origin_login_blocked",
+      "ok": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "login_wrong_credentials_401",
+      "ok": true,
+      "detail": {
+        "wrong_password": 401,
+        "wrong_username": 401,
+        "cookie_set": false
+      }
+    },
+    {
+      "name": "login_success",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "user": "xiaohei"
+      }
+    },
+    {
+      "name": "session_cookie_flags",
+      "ok": true,
+      "detail": {
+        "httponly": true,
+        "samesite": true,
+        "path": true,
+        "max_age_7d": true,
+        "secure": false
+      }
+    },
+    {
+      "name": "auth_session_authenticated",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "enabled": true,
+          "authenticated": true,
+          "user": "xiaohei"
+        }
+      }
+    },
+    {
+      "name": "api_state_authenticated",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "configured": true,
+        "envKey": true,
+        "current": "A01",
+        "progress": [
+          "A01"
+        ],
+        "tasks": 50,
+        "stages": 5,
+        "has_secret_in_payload": false
+      }
+    },
+    {
+      "name": "api_labs_router",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 15
+      }
+    },
+    {
+      "name": "post_same_origin",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "name": "post_cross_origin_blocked",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "body": "{\"detail\":\"仅接受本机工作台请求\"}"
+      }
+    },
+    {
+      "name": "bad_host_blocked",
+      "ok": true,
+      "detail": {
+        "status": 400
+      }
+    },
+    {
+      "name": "deepseek_live_call",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "seconds": 0.03,
+        "reply": "{'text': 'OK'}"
+      }
+    },
+    {
+      "name": "sse_chat",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "content_type": "text/event-stream; charset=utf-8",
+        "events": 2,
+        "last": "{\"done\":true}"
+      }
+    },
+    {
+      "name": "usage_recorded",
+      "ok": true,
+      "detail": {
+        "calls": 1,
+        "latest": {
+          "created": "2026-12-26T13:27:34",
+          "role": "技术导师",
+          "model": "deepseek-flash",
+          "cost": 0.000384,
+          "estimated": false,
+          "input": 188,
+          "output": 1
+        }
+      }
+    },
+    {
+      "name": "logout_revokes_client_session",
+      "ok": true,
+      "detail": {
+        "logout": 200,
+        "state_after": 401,
+        "session_after": {
+          "enabled": true,
+          "authenticated": false,
+          "user": ""
+        }
+      }
+    },
+    {
+      "name": "easyexam_unaffected",
+      "ok": true,
+      "detail": {
+        "root_status": 200,
+        "root_bytes": 575,
+        "health_status": 200,
+        "health": {
+          "app": "easyexam-server",
+          "status": "UP",
+          "version": "0.3.0-day2"
+        }
+      }
+    },
+    {
+      "name": "lowercase_redirect",
+      "ok": true,
+      "detail": {
+        "status": 301,
+        "location": "http://134.175.132.41/DevForge/"
+      }
+    },
+    {
+      "name": "internal_ports_not_public",
+      "ok": true,
+      "detail": {
+        "8000": "CLOSED/FILTERED",
+        "8790": "CLOSED/FILTERED",
+        "8080": "CLOSED/FILTERED",
+        "3306": "CLOSED/FILTERED",
+        "443": "CLOSED/FILTERED"
+      }
+    }
+  ]
+}

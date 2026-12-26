@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-26T14:34:09",
+  "login_status": 200,
+  "before_restart": {
+    "state_status": 200,
+    "current": "A01",
+    "tasks": 50
+  },
+  "restart_output": "devforge-app Up 10 seconds (healthy)\n Container devforge-app Restarting \n Container devforge-app Started",
+  "healthy_after_restart": true,
+  "after_restart": {
+    "state_with_same_cookie_status": 200,
+    "session": {
+      "enabled": true,
+      "authenticated": true,
+      "user": "xiaohei"
+    },
+    "current": "A01",
+    "tasks": 50,
+    "envKey": true
+  },
+  "ok": true
+}

@@ -1,0 +1,171 @@
+{
+  "started_at": "2026-12-26T06:33:10.844Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "auth_flow": {
+    "login_visible": true,
+    "shell_visible_anonymous": 0,
+    "login_title": "成长驾驶舱 · DevForge",
+    "login_brand": "DevForge 铸码计划 · 个人实战培训系统",
+    "password_input_hidden_initially": true,
+    "home_text_visible_anonymous": false,
+    "wrong_password_error": "账号或密码不正确。",
+    "still_on_login": true,
+    "cookie": {
+      "name": "devforge_session",
+      "httpOnly": true,
+      "sameSite": "Lax",
+      "path": "/",
+      "expires_in_days": 7
+    },
+    "reload_keeps_session": true,
+    "reload_heading": "成长驾驶舱",
+    "logout_returns_to_login": true,
+    "logout_persists_after_reload": true,
+    "cookie_cleared_after_logout": true
+  },
+  "title": "成长驾驶舱 · DevForge",
+  "profile": "小黑",
+  "navItems": [
+    "成长驾驶舱",
+    "今日工作台",
+    "AI 私人导师",
+    "培训路线",
+    "项目中心",
+    "虚拟公司1",
+    "故障实验室",
+    "技术知识库",
+    "能力档案",
+    "模拟面试",
+    "求职中心"
+  ],
+  "images": [
+    {
+      "src": "/DevForge/forge.svg",
+      "loaded": true
+    },
+    {
+      "src": "/DevForge/avatar.svg",
+      "loaded": true
+    },
+    {
+      "src": "/DevForge/core.svg",
+      "loaded": true
+    },
+    {
+      "src": "/DevForge/mentor.svg",
+      "loaded": true
+    }
+  ],
+  "homeTextOk": true,
+  "focus": {
+    "hash": "",
+    "path": "/DevForge/"
+  },
+  "workbench": {
+    "hash": "#workbench",
+    "heading": "今日工作台",
+    "textLen": 1202
+  },
+  "settingsApiBadge": "环境变量管理",
+  "apiCalls": [
+    {
+      "phase": "anonymous",
+      "url": "/DevForge/api/auth/session",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "phase": "wrong-password",
+      "url": "/DevForge/api/auth/login",
+      "status": 401,
+      "method": "POST"
+    },
+    {
+      "phase": "login",
+      "url": "/DevForge/api/auth/login",
+      "status": 200,
+      "method": "POST"
+    },
+    {
+      "phase": "login",
+      "url": "/DevForge/api/state",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "phase": "reload",
+      "url": "/DevForge/api/auth/session",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "phase": "reload",
+      "url": "/DevForge/api/state",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "phase": "logout",
+      "url": "/DevForge/api/auth/logout",
+      "status": 200,
+      "method": "POST"
+    },
+    {
+      "phase": "logout",
+      "url": "/DevForge/api/auth/session",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "phase": "after-logout-reload",
+      "url": "/DevForge/api/auth/session",
+      "status": 200,
+      "method": "GET"
+    }
+  ],
+  "assetCalls": {
+    "count": 23,
+    "failed": [
+      {
+        "phase": "reload",
+        "url": "/DevForge/assets/index-OqItSFVY.js",
+        "status": 304
+      },
+      {
+        "phase": "reload",
+        "url": "/DevForge/assets/index-BbPhRUGZ.css",
+        "status": 304
+      },
+      {
+        "phase": "logout",
+        "url": "/DevForge/assets/index-BbPhRUGZ.css",
+        "status": 304
+      },
+      {
+        "phase": "logout",
+        "url": "/DevForge/assets/index-OqItSFVY.js",
+        "status": 304
+      }
+    ]
+  },
+  "consoleErrors": [],
+  "rawConsoleErrors": [
+    {
+      "phase": "wrong-password",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "badResponses": [
+    {
+      "phase": "wrong-password",
+      "url": "/DevForge/api/auth/login",
+      "status": 401
+    }
+  ],
+  "unexpectedBadResponses": [],
+  "allAssetsUnderPrefix": true,
+  "allApiUnderPrefix": true,
+  "ok": true
+}

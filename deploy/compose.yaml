@@ -1,0 +1,35 @@
+name: devforge
+
+services:
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    image: devforge-app:local
+    container_name: devforge-app
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      DEVFORGE_DATA: /data
+      DEVFORGE_ALLOWED_HOSTS: 134.175.132.41,10.1.0.9
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data
+      - ./web:/app/dist:ro
+    mem_limit: 256m
+    cpus: 0.75
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/DevForge/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - shared-web
+
+networks:
+  shared-web:
+    external: true
+    name: easyexam_easyexam-net
