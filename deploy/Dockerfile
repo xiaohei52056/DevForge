@@ -1,5 +1,8 @@
 FROM python:3.12-slim
 
+ARG NODE_VERSION=22.20.0
+ARG NODE_SHA256=00bbd05e306ea68b6e13e17360d0e2f680b493ef95f2fea1c4296ff7437530bc
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -8,8 +11,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils \
+    && curl -fsSL --retry 3 --connect-timeout 15 \
+       "https://npmmirror.com/mirrors/node/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+       -o /tmp/node.tar.xz \
+    && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
+    && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
+       --exclude='*/CHANGELOG.md' --exclude='*/README.md' \
+    && rm -f /tmp/node.tar.xz \
+    && rm -rf /var/lib/apt/lists/* \
+    && node --version && npm --version
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir \

@@ -168,6 +168,16 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **验证**：`npm test` 22/22、`npm run build` 通过；公网前端更新为 `assets/index-BhvX5ney.js`。`verify_project_copy_path.js`（`project-copy-path-verification.json`）`ok=true`：HTTP 环境下捕获到目录复制 `easyexam-web`、文件行复制 `easyexam-web/vite.config.js`、源码标题复制同路径，路径文字 `user-select=text`，复制按钮不误触打开文件，Monaco 源码正常显示，控制台/页面/失败请求均为 0；`verify_project_memory.js` 回归 `ok=true`；公网验收 27/27。截图 `docs/evidence/deploy/devforge-project-copy-path.png`。
 - **部署备份**：改前前端备份 `/opt/devforge/backup/projects-copy-path-20261226/web`；仅更新 `/opt/devforge/web`，未改后端与容器。
 
+### 2026-12-26 云端测试：Node.js 22 + npm ci + 缓存 + 资源调整
+
+- **范围**：按用户确认的「Node 22 + npm ci + 缓存 + 资源调整」实施；Maven/Java 仍不安装。
+- **镜像（`deploy/Dockerfile`，服务器 `/opt/devforge/app/Dockerfile`）**：保持 `python:3.12-slim`，从 npmmirror 下载 Node.js `22.20.0` linux-x64 并做 SHA-256 校验（`00bbd05e...30bc`），解压到 `/usr/local`；实测镜像内 `node v22.20.0`、`npm 10.9.3`。
+- **后端（`backend/projects.py`）**：`execute_tests()` 对 `npm` 入口，当临时快照没有从原目录复制的 `node_modules` 时，先执行 `npm ci --no-audit --no-fund`（无 `package-lock.json` 时改用 `npm install --no-audit --no-fund`），安装失败直接返回安装阶段输出与退出码、不执行测试；成功后测试输出前附安装耗时说明。超时：安装 240 秒、测试 180 秒（可由 `DEVFORGE_NPM_INSTALL_TIMEOUT` / `DEVFORGE_NPM_TEST_TIMEOUT` 覆盖）。`restricted_env()` 允许 `npm_config_cache/registry/fetch_retries/fetch_timeout/maxsockets` 等白名单变量，并强制关闭 update-notifier/fund/audit/progress；执行函数支持传入环境。安装和测试均在临时快照目录内，不写入原仓库。
+- **缓存与限额（`deploy/compose.yaml`，服务器 `/opt/devforge/compose.yaml`）**：容器环境 `npm_config_cache=/data/test-cache/npm`、`npm_config_registry=https://registry.npmmirror.com`、`npm_config_fetch_retries=2`、`npm_config_fetch_timeout=60000`；宿主机缓存目录 `/opt/devforge/data/test-cache/npm`；`app` 限额从 `256m / 0.75 cpu / 128 pids` 调整为 `1g / 1.5 cpu / 256 pids`。
+- **前端（`src/pages/Projects.vue`）**：测试确认弹窗不再宣称「隔离容器」「仅 Git 与 Python」，改为说明云端支持 Python 与 Node.js 22、Node 项目自动安装依赖并复用缓存；运行中提示同步更新。
+- **验证**：`pytest -q` 81 passed（新增 npm ci/install 选择、超时、安装失败短路用例）；前端 `npm test -- --run` 22/22、`npm run build` 通过；公网前端入口更新为 `assets/index-B7UwZlLs.js`。真实公网 API 触发考易通 `easyexam-web` 的 `npm test` 两次均 `ok=true`、退出码 0：11 个测试文件 / 91 个测试通过，容器内依赖安装耗时首跑 10.9s、缓存后二跑 8.2s，总耗时 68.8s / 63.6s；缓存目录写入约 62 MB；容器实测限额 `1GiB / 1.5 CPU / 256 pids`，空闲内存约 58 MiB。证据 `docs/evidence/deploy/cloud-npm-run-verification.json`；浏览器 UI 验收 `cloud-npm-run-ui-verification.json` / 截图 `devforge-cloud-npm-test.png`（测试记录页显示「通过」、`easyexam-web · 退出码 0 · 63.6 s`、依赖安装行与 vitest 11 文件 91 通过，控制台/页面/失败请求均为 0）；公网回归 27/27。
+- **部署备份**：改前 `/opt/devforge/app/backend/projects.py`、`/opt/devforge/app/Dockerfile`、`/opt/devforge/compose.yaml`、`/opt/devforge/web` 备份于 `/opt/devforge/backup/npm-runner-20261226/`（前端二次更新前备份于 `web-r1/`）；重建镜像 `devforge-app:local` 并 `docker compose up -d app`，未改动其他容器与 Nginx。
+
 ### 2026-12-26 项目中心：路径复制按钮精简为两个
 
 - **改动（`src/pages/Projects.vue`）**：按用户要求去掉文件列表每一行的复制图标，只保留两个复制入口——目录面包屑旁的「复制当前路径」（复制当前目录）与源码标题旁的「复制当前文件路径」（复制当前打开文件）；路径文字仍可拖选复制，刷新目录按钮保留。复制逻辑与 HTTP 降级不变。

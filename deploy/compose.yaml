@@ -12,14 +12,18 @@ services:
       TZ: Asia/Shanghai
       DEVFORGE_DATA: /data
       DEVFORGE_ALLOWED_HOSTS: 134.175.132.41,10.1.0.9
+      npm_config_cache: /data/test-cache/npm
+      npm_config_registry: https://registry.npmmirror.com
+      npm_config_fetch_retries: "2"
+      npm_config_fetch_timeout: "60000"
     env_file:
       - .env
     volumes:
       - ./data:/data
       - ./web:/app/dist:ro
-    mem_limit: 256m
-    cpus: 0.75
-    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/DevForge/api/health', timeout=3)"]
       interval: 30s

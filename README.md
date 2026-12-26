@@ -32,7 +32,7 @@ AI 私人导师输入框支持**草稿自动暂存**：未发送的文字按对�
 
 云端服务器无法读取你电脑上的磁盘。公网版项目中心的「工程文件 / Git 审查」改为直接从 GitHub 拉取源码：打开项目中心 → 项目设置 → 填写**公开的 GitHub 仓库地址**（例如 `https://github.com/xiaohei52056/EasyExam`）和分支（默认 `main`）→ 点「保存并拉取」，云端会把仓库浅克隆到服务器数据卷 `/data/repos/<项目ID>`（保留最近 20 条提交；只下载文本源码、配置和文档，跳过图片/压缩包/Office 等大二进制文件，考易通约 12 MB、首次约 6 秒）。之后随时点项目标题旁的「同步最新代码」即可手动刷新到最新提交（增量约 1–3 秒），任何设备打开公网页面都能查看代码与提交历史，不再依赖本机桥接程序。云端只读取 GitHub 上已推送的提交，本地未提交的改动需先 `commit + push`。
 
-云端容器只预装 Git 与 Python；在云端运行 Maven / Node / Java 测试命令需要另外安装对应运行时，目前建议测试仍在本地 IDE 运行。本地桌面版未设置 `DEVFORGE_CLOUD=1` 时仍使用「本地目录」读取本机磁盘。
+云端容器预装 Git、Python 3.12 与 Node.js 22（npm 10）：云端可直接运行 Python 与 Node `npm test`。Node 项目会在临时副本中自动安装依赖——有 `package-lock.json` 时执行 `npm ci --no-audit --no-fund`，否则 `npm install --no-audit --no-fund`（复用本地已复制的 `node_modules` 时跳过安装）；npm 缓存持久化在 `/data/test-cache/npm`，默认使用 npmmirror 源，安装与测试超时分别为 240 秒和 180 秒。Maven / Java 仍未安装，测试仍在本地 IDE 运行。本地桌面版未设置 `DEVFORGE_CLOUD=1` 时仍使用「本地目录」读取本机磁盘。
 
 ### 项目中心状态记忆
 

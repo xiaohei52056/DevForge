@@ -81,6 +81,43 @@ def test_snapshot_execution(project):
     assert not projects.run_project("fixture", req)["ok"]
 
 
+def test_npm_install_uses_ci_and_reports_failure(project, monkeypatch):
+    (project / "package.json").write_text('{"scripts":{"test":"node --test"}}')
+    (project / "package-lock.json").write_text('{"lockfileVersion":3}')
+    monkeypatch.setattr(projects.shutil, "which", lambda name: "/usr/bin/npm" if name == "npm" else None)
+    calls = []
+
+    def fake_exec(args, root, timeout, limit=60000, env=None):
+        calls.append((args, timeout))
+        if len(calls) == 1:
+            return 0, "added 1 package in 1s"
+        return 0, "pass 1\nfail 0"
+
+    monkeypatch.setattr(projects, "exec_bounded", fake_exec)
+    run = projects.run_project("fixture", projects.RunRequest(key="npm", trust=True))
+    assert run["ok"] and run["code"] == 0
+    assert [c[0] for c in calls] == [["/usr/bin/npm", "ci", "--no-audit", "--no-fund"], ["/usr/bin/npm", "test"]]
+    assert calls[0][1] == projects.NPM_INSTALL_TIMEOUT and calls[1][1] == projects.NPM_TEST_TIMEOUT
+    assert "依赖安装：npm ci" in run["output"]
+
+    calls.clear()
+
+    def install_fails(args, root, timeout, limit=60000, env=None):
+        calls.append(args)
+        return 1, "npm error code EUSAGE"
+
+    monkeypatch.setattr(projects, "exec_bounded", install_fails)
+    failed = projects.run_project("fixture", projects.RunRequest(key="npm", trust=True))
+    assert not failed["ok"] and failed["code"] == 1
+    assert len(calls) == 1 and "依赖安装失败" in failed["output"] and "EUSAGE" in failed["output"]
+
+    (project / "package-lock.json").unlink()
+    calls.clear()
+    monkeypatch.setattr(projects, "exec_bounded", fake_exec)
+    result = projects.run_project("fixture", projects.RunRequest(key="npm", trust=True))
+    assert result["ok"] and [c[0] for c in calls][0] == ["/usr/bin/npm", "install", "--no-audit", "--no-fund"]
+
+
 @pytest.mark.skipif(not shutil.which("npm") or not shutil.which("node"), reason="requires Node and npm")
 def test_node_commands(project):
     (project / "package.json").write_text('{"scripts":{"test":"node --test"}}')

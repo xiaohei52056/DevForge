@@ -189,21 +189,28 @@ def read_file(pid: str, path: str, part: int = 0):
     return read_source(resolve_project(pid), path, part)
 
 
-def restricted_env():
+def restricted_env(extra=None):
     keys = {"PATH", "JAVA_HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "USERPROFILE",
-            "HOME", "APPDATA", "LOCALAPPDATA", "COMSPEC", "PATHEXT", "M2_HOME", "MAVEN_HOME", "PROGRAMFILES"}
+            "HOME", "APPDATA", "LOCALAPPDATA", "COMSPEC", "PATHEXT", "M2_HOME", "MAVEN_HOME", "PROGRAMFILES",
+            "NPM_CONFIG_CACHE", "NPM_CONFIG_REGISTRY", "NPM_CONFIG_FETCH_RETRIES", "NPM_CONFIG_FETCH_TIMEOUT",
+            "NPM_CONFIG_MAXSOCKETS", "NPM_CONFIG_UPDATE_NOTIFIER", "NPM_CONFIG_FUND", "NPM_CONFIG_AUDIT",
+            "CA_CERTIFICATES", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"}
     env = {key: val for key, val in os.environ.items() if key.upper() in keys}
     env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0",
                 "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_LITERAL_PATHSPECS": "1",
-                "GIT_ALLOW_PROTOCOL": "", "CI": "1", "NO_COLOR": "1", "PYTHONUTF8": "1"})
+                "GIT_ALLOW_PROTOCOL": "", "CI": "1", "NO_COLOR": "1", "PYTHONUTF8": "1",
+                "npm_config_update_notifier": "false", "npm_config_fund": "false", "npm_config_audit": "false",
+                "npm_config_progress": "false"})
+    if extra:
+        env.update({key: str(val) for key, val in extra.items()})
     return env
 
 
-def exec_bounded(args: list[str], root: Path, timeout: int, limit=60000):
+def exec_bounded(args: list[str], root: Path, timeout: int, limit=60000, env=None):
     """Drain output continuously to keep long tests within the capture budget."""
     try:
         proc = subprocess.Popen(
-            args, cwd=root, env=restricted_env(), stdin=subprocess.DEVNULL,
+            args, cwd=root, env=env if env is not None else restricted_env(), stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), start_new_session=os.name != "nt",
         )
@@ -398,6 +405,10 @@ def test_outcome(key: str, code: int, output: str):
     return bool(re.search(r"[1-9]\d* (?:pass(?:ed|ing)|tests? (?:passed|successful))|pass [1-9]", output, re.I))
 
 
+NPM_INSTALL_TIMEOUT = int(os.getenv("DEVFORGE_NPM_INSTALL_TIMEOUT", "240"))
+NPM_TEST_TIMEOUT = int(os.getenv("DEVFORGE_NPM_TEST_TIMEOUT", "180"))
+
+
 def execute_tests(root: Path, data: "RunRequest", project_id: str = ""):
     folder = contained(root, data.path, True)
     label = commands(folder).get(data.key)
@@ -411,17 +422,35 @@ def execute_tests(root: Path, data: "RunRequest", project_id: str = ""):
     with TemporaryDirectory(prefix="devforge-test-", ignore_cleanup_errors=True) as temp:
         snapshot = Path(temp)
         sha = make_snapshot(folder, snapshot)
+        local_modules = False
         if data.key in ("npm", "node") and (folder / "node_modules").is_dir() and not linked(folder / "node_modules"):
             # Resolve local packages without running npm install or writing into the original module.
             copy_modules(folder / "node_modules", snapshot / "node_modules")
-        code, output = exec_bounded([executable, *args[1:]], snapshot, 120, 1_000_000)
+            local_modules = True
+        install_note = ""
+        if data.key == "npm" and not local_modules:
+            # Cloud checkouts have no node_modules: install into the temporary snapshot only.
+            install_args = ["ci" if (snapshot / "package-lock.json").is_file() else "install", "--no-audit", "--no-fund"]
+            install_started = time.monotonic()
+            install_code, install_output = exec_bounded([executable, *install_args], snapshot, NPM_INSTALL_TIMEOUT, 1_000_000)
+            install_seconds = time.monotonic() - install_started
+            if install_code:
+                output = redact(f"$ npm {' '.join(install_args)}\n{install_output}\n依赖安装失败（退出码 {install_code}），未执行项目测试。")
+                return {
+                    "id": uuid4().hex, "project": project_id, "created": datetime.now().isoformat(timespec="seconds"),
+                    "ok": False, "command": label, "path": data.path, "code": install_code, "sha": sha,
+                    "durationMs": round(1000 * (time.monotonic() - start)), "output": output[-18000:],
+                }
+            install_note = f"> 依赖安装：npm {' '.join(install_args)}（退出码 0，耗时 {install_seconds:.1f}s）\n"
+        timeout = NPM_TEST_TIMEOUT if data.key == "npm" else 120
+        code, output = exec_bounded([executable, *args[1:]], snapshot, timeout, 1_000_000)
     ok = test_outcome(data.key, code, output)
     if not code and not ok:
         output += "\n进程正常退出，但未找到有效的通过计数，不作为通过凭据。"
     return {
         "id": uuid4().hex, "project": project_id, "created": datetime.now().isoformat(timespec="seconds"),
         "ok": ok, "command": label, "path": data.path, "code": code, "sha": sha,
-        "durationMs": round(1000 * (time.monotonic() - start)), "output": redact(output)[-18000:],
+        "durationMs": round(1000 * (time.monotonic() - start)), "output": redact(install_note + output)[-18000:],
     }
 
 

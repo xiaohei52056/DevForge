@@ -399,7 +399,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
             <button class="btn sm" @click="changeTab('files')">切换模块 <ArrowRight :size="14"/></button>
           </div>
         </div>
-        <div v-if="busy" class="row muted small"><LoaderCircle :size="16"/>准备副本并执行测试中，命令最长运行 120 秒…</div>
+        <div v-if="busy" class="row muted small"><LoaderCircle :size="16"/>准备副本并执行测试中，npm 首次安装依赖与测试可能需要 1–2 分钟…</div>
         <div v-if="!runs.length" class="placeholder stack">
           <Terminal :size="30"/><h3>还没有真实测试记录</h3>
           <p class="muted small">在工程文件中进入测试模块，可识别 Maven、npm、Node 和 Python unittest。</p>
@@ -461,8 +461,8 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         </template>
         <template v-else-if="modal==='test'">
           <div class="mono small console">{{folder||rootLabel}} &gt; {{tree.commands[pendingTest]}}</div>
-          <p>{{cloud ? '仅运行你信任的工程。将复制可读取的文件到临时目录，并在云服务器的隔离容器内执行项目脚本。' : '仅运行你信任的工程。将复制可读取的文件到临时目录，并在你的本机权限下执行项目脚本。'}}</p>
-          <p class="small muted">{{cloud ? '当前云端容器仅提供 Git 与 Python，Maven/Node/Java 测试命令可能无法执行；运行前不会自动安装依赖。' : '临时副本没有安全隔离。脚本仍可读写系统文件、访问网络或外部数据库。不会自动安装 npm 依赖，Maven 可能下载依赖。'}}测试输出经基础脱敏后会存入项目记录。</p>
+          <p>{{cloud ? '仅运行你信任的工程。将复制可读取的文件到临时目录，并在云服务器的远程测试环境中执行项目脚本。' : '仅运行你信任的工程。将复制可读取的文件到临时目录，并在你的本机权限下执行项目脚本。'}}</p>
+          <p class="small muted">{{cloud ? '当前云端支持 Python 与 Node.js 22：Node 项目会在临时副本中自动安装依赖（有 package-lock.json 用 npm ci，否则 npm install）并复用缓存，首次安装可能需要 1–2 分钟；Maven/Java 尚未安装。' : '临时副本没有安全隔离。脚本仍可读写系统文件、访问网络或外部数据库。Node 项目在缺少 node_modules 时会自动安装依赖，Maven 可能下载依赖。'}}测试输出经基础脱敏后会存入项目记录。</p>
         </template>
         <template v-else-if="modal==='doc'">
           <label class="field">资料标题<input v-model="doc.title" maxlength="80" required/></label>
