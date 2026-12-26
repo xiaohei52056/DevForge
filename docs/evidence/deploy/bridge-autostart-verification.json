@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-26T16:56:40",
+  "purpose": "DevForge 本机桥接开机登录自动启动验证",
+  "scheduled_task": {
+    "name": "DevForgeBridge",
+    "state": "Running",
+    "trigger": "AtLogOn",
+    "trigger_user": "DESKTOP-BPSN2MR\\Administrator",
+    "trigger_enabled": true,
+    "execute": "C:\\Windows\\System32\\wscript.exe",
+    "arguments": "\"D:\\vibe codeing\\DevForge\\启动本机桥接-后台.vbs\"",
+    "working_directory": "D:\\vibe codeing\\DevForge",
+    "restart_count": 3,
+    "restart_interval": "PT1M",
+    "execution_time_limit": "PT0S",
+    "multiple_instances": "IgnoreNew"
+  },
+  "supervisor_running": true,
+  "supervisor_pid": 6312,
+  "bridge": {
+    "host": "127.0.0.1",
+    "port": 8791,
+    "pid": 13252,
+    "health_status": 200,
+    "health_body": {
+      "ok": true,
+      "service": "DevForge Bridge",
+      "version": "1.0.0",
+      "os": "nt"
+    }
+  },
+  "browser_e2e_ok": true,
+  "browser_e2e_evidence": "project-bridge-verification.json"
+}

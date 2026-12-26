@@ -42,7 +42,7 @@ export async function bridgeApi(s:any,path:string,data?:any,timeout=15000):Promi
       ?{headers:{'X-DevForge-Bridge':'1'},signal:ctrl.signal}
       :{method:'POST',headers:{'Content-Type':'application/json','X-DevForge-Bridge':'1'},body:JSON.stringify(data),signal:ctrl.signal})
   }catch(e:any){
-    throw new Error(e?.name==='AbortError'?'本机桥接响应超时，请查看桥接窗口。':'连接不到本机桥接程序，请先在电脑上双击 DevForge 目录里的「启动本机桥接.bat」并保持窗口打开。')
+    throw new Error(e?.name==='AbortError'?'本机桥接响应超时，请查看桥接状态后重试。':'连接不到本机桥接程序，请稍后重试；若仍失败，请在电脑上双击 DevForge 目录里的「启动本机桥接.bat」临时启动。')
   }finally{clearTimeout(timer)}
   const result=await res.json().catch(()=>({detail:'本机桥接响应异常（'+res.status+'）'}))
   if(!res.ok)throw new Error(result.detail||'本机桥接操作失败。')

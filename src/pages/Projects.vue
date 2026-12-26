@@ -360,7 +360,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         <template v-if="modal==='project' || modal==='task'">
           <label class="field">{{modal==='task'?'任务标题':'项目名称'}}<input v-model="draft.name" maxlength="64" required /></label>
           <label class="field">{{modal==='task'?'训练要求':'项目简介'}}<textarea v-model="draft.description" rows="3" :maxlength="modal==='task'?1500:150" :required="modal==='task'"></textarea></label>
-          <label class="field" v-if="modal==='project'">本地目录（选填）<input v-model="draft.path" placeholder="D:\projects\my-app" maxlength="1000"/><span class="muted small" v-if="useBridge">公网版通过你电脑上的本机桥接读取目录：请先双击 DevForge 目录里的「启动本机桥接.bat」并保持窗口打开；仅运行桥接的这台电脑的浏览器可用。</span><span class="muted small" v-else>粘贴本机工程的绝对路径，留空即解除关联。不会自动运行程序或发送代码。</span></label>
+          <label class="field" v-if="modal==='project'">本地目录（选填）<input v-model="draft.path" placeholder="D:\projects\my-app" maxlength="1000"/><span class="muted small" v-if="useBridge">{{ bridgeState==='online' ? '本机桥接已连接：公网版通过你电脑上的桥接程序读取目录（已设置开机自动启动，无需手动打开；仅运行桥接的这台电脑的浏览器可用）。' : '本机桥接未启动：请等待几秒后点「重新检测」，或双击 DevForge 目录里的「启动本机桥接.bat」临时启动。' }}</span><span class="muted small" v-else>粘贴本机工程的绝对路径，留空即解除关联。不会自动运行程序或发送代码。</span></label>
           <div class="row small" v-if="modal==='project' && useBridge" style="gap:8px">
             <span class="tag" :class="bridgeState==='online'?'green':bridgeState==='offline'?'red':'amber'">本机桥接{{bridgeState==='online'?'已连接':bridgeState==='offline'?'未启动':'检测中'}}</span>
             <button type="button" class="btn sm" @click="pingBridge">重新检测</button>
