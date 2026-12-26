@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ArrowRight, BookMarked, BookOpen, Brain, CalendarCheck, Check, Download, Eye, NotebookPen, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-vue-next'
 import { created, duration, markdown, plusDays, today, uid, useForge } from '../store'
+import { useDraftMemory } from '../draft'
 import { downloadText } from './jobAnalysis'
 import './career-common.css'
 
@@ -16,6 +17,16 @@ const notes = computed<Note[]>(() => s.notes)
 const labels = computed(() => [...new Set(notes.value.map(n => n.category))])
 const allCategories = computed(() => [...new Set([...categories,...labels.value])])
 const selected = ref(''), tab = ref(0), search = ref(''), filter = ref('')
+const filterMemory = useDraftMemory<{search:string,filter:string}>({
+  key: 'knowledge:filters',
+  get: () => ({search:search.value, filter:filter.value}),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    search.value = typeof clean.search === 'string' ? clean.search : ''
+    filter.value = typeof clean.filter === 'string' && allCategories.value.includes(clean.filter) ? clean.filter : ''
+  },
+  isEmpty: value => !value.search && !value.filter,
+})
 const found = computed(() => notes.value.filter(n =>
   (!filter.value || n.category === filter.value) && [n.title, n.text, n.category].join(' ').toLowerCase().includes(search.value.toLowerCase().trim())
 ))
@@ -26,7 +37,44 @@ const reveal = ref(false)
 const upcoming = computed(() => notes.value.filter(n => n.due && n.due > f.stamp).sort((a,b) => a.due.localeCompare(b.due)))
 const editing = ref<Note>()
 const preview = ref(false), busy = ref(false), deleting = ref(false)
+let noteDraftKey = 'knowledge:note:new'
+let lastNoteDraft = { title: '', category: '', due: '', text: '' }
+const noteFields = (note?: Note) => ({
+  title: note?.title || '', category: note?.category || '', due: note?.due || '', text: note?.text || '',
+})
+const noteMemory = useDraftMemory<{title:string,category:string,due:string,text:string}>({
+  key: () => noteDraftKey,
+  get: () => {
+    if (editing.value) lastNoteDraft = noteFields(editing.value)
+    return lastNoteDraft
+  },
+  set: value => {
+    if (!editing.value) return
+    const clean: any = value && typeof value === 'object' ? value : {}
+    editing.value = {
+      ...editing.value,
+      title: typeof clean.title === 'string' ? clean.title : editing.value.title,
+      category: typeof clean.category === 'string' ? clean.category : editing.value.category,
+      due: typeof clean.due === 'string' ? clean.due : editing.value.due,
+      text: typeof clean.text === 'string' ? clean.text : editing.value.text,
+    }
+  },
+  isEmpty: value => !value.title.trim() && !value.text.trim() && !value.due && (!value.category.trim() || value.category === '项目经验'),
+  delay: 180,
+})
 const period = ref(7), until = ref(f.stamp)
+const reportMemory = useDraftMemory<{period:number,until:string}>({
+  key: 'knowledge:report',
+  get: () => ({period:period.value, until:until.value}),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    const p = Number(clean.period)
+    if ([1,7,30].includes(p)) period.value = p
+    if (typeof clean.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(clean.until) && clean.until <= f.stamp) until.value = clean.until
+  },
+  isEmpty: value => value.period === 7 && value.until === f.stamp,
+})
+reportMemory.load()
 const from = computed(() => {
   const day = new Date((until.value || f.stamp) + 'T12:00')
   day.setDate(day.getDate() - period.value + 1)
@@ -83,13 +131,22 @@ watch(() => f.param, id => {
   tab.value = id === 'report' ? 2 : id === 'review' ? 1 : 0
   selected.value = id; search.value = ''; filter.value = ''; reveal.value = false
 }, { immediate: true })
+filterMemory.load()
+if (f.param) { search.value = ''; filter.value = '' }
 
-function edit(n?: Note) {
-  editing.value = n ? { ...n } : { id: '', title: '', text: '', category: filter.value || '项目经验', created: created(), interval: 1, due: plusDays(1) }
+function edit(n?: Note, keyOverride?: string) {
+  noteMemory.flush()
+  noteDraftKey = keyOverride || (n ? 'knowledge:note:' + n.id : 'knowledge:note:new')
+  const fallback: Note = n ? { ...n } : { id: '', title: '', text: '', category: filter.value || '项目经验', created: created(), interval: 1, due: plusDays(1) }
+  noteMemory.load(noteDraftKey, () => { editing.value = fallback })
   preview.value = false
 }
+function closeEditor() {
+  noteMemory.flush()
+  editing.value = undefined
+}
 function saveReport() {
-  edit()
+  edit(undefined, 'knowledge:note:report')
   Object.assign(editing.value!, { title: report.value.title, text: fullReport.value, category: '学习报告', due: '' })
 }
 async function persist(items: Note[]) {
@@ -100,12 +157,14 @@ async function saveNote(n: Note) {
   if (!n.title.trim() || !n.category.trim() || !n.text.trim()) return f.toast('请补全标题、分类和正文', 'error')
   const copy = { ...n, id: n.id || uid(), category: n.category.trim(), title: n.title.trim() }
   await persist([copy, ...notes.value.filter(item => item.id !== n.id)])
+  noteMemory.clear()
   selected.value = copy.id; search.value = ''; filter.value = ''
   editing.value = undefined; tab.value = 0
   f.toast('已保存知识卡片', 'success')
 }
 async function remove(n: Note) {
   await persist(notes.value.filter(i => i.id !== n.id))
+  noteMemory.clear('knowledge:note:' + n.id)
   deleting.value = false
 }
 function review(n: Note) {
@@ -240,9 +299,9 @@ async function consult() {
         </div>
       </article>
     </template>
-    <div class="overlay" v-if="editing" @keydown.esc="editing=undefined">
+    <div class="overlay" v-if="editing" @keydown.esc="closeEditor">
       <form class="modal stack" role="dialog" aria-modal="true" aria-label="知识卡片" @submit.prevent="saveNote(editing)">
-        <div class="row between"><h2>{{editing.id ? '编辑卡片' : '新建卡片'}}</h2><button class="icon-btn" type="button" aria-label="关闭" @click="editing=undefined"><X/></button></div>
+        <div class="row between"><h2>{{editing.id ? '编辑卡片' : '新建卡片'}}</h2><button class="icon-btn" type="button" aria-label="关闭" @click="closeEditor"><X/></button></div>
         <label class="field">标题<input v-model="editing.title" required maxlength="200" placeholder="例如，事务没有回滚的原因"/></label>
         <div class="pair">
           <label class="field">分类<input v-model="editing.category" required maxlength="80" list="note-categories" placeholder="输入或选择分类"/></label>
@@ -255,7 +314,7 @@ async function consult() {
         </div>
         <textarea v-if="!preview" v-model="editing.text" required rows="11" maxlength="90000" aria-label="笔记正文" placeholder="问题、关键代码、根因、修复步骤和验证结果…"/>
         <div v-else class="slab prose" v-html="markdown(editing.text || '还没有正文。')"/>
-        <div class="row between"><button class="btn ghost" type="button" @click="editing=undefined">取消</button><button class="btn primary" :disabled="busy"><Check/>保存卡片</button></div>
+        <div class="row between"><button class="btn ghost" type="button" @click="closeEditor">取消</button><button class="btn primary" :disabled="busy"><Check/>保存卡片</button></div>
       </form>
     </div>
     <div class="overlay" v-if="deleting && active" @keydown.esc="deleting=false">

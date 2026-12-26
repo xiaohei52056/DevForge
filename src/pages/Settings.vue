@@ -3,10 +3,35 @@ import {ref,computed,watch} from 'vue'
 import {useForge,api,uid,created,download,today,logout} from '../store'
 import {Save,Trash2,Download,Plus,Check,LogOut} from 'lucide-vue-next'
 import {DEEPSEEK_MODELS} from '../models'
+import {useDraftMemory} from '../draft'
 const f=useForge(),s=f.s
 const tabs:Record<string,string>={profile:'个人档案',api:'DeepSeek 与预算',memory:'长期记忆',data:'数据管理'}
 const tab=ref(f.param||'profile'),profile=ref({...s.profile}),settings=ref({...s.settings}),key=ref(''),memo=ref(''),reset=ref(''),busy=ref(false)
 const memories=ref<any[]>(structuredClone(JSON.parse(JSON.stringify(s.memories))))
+const settingsMemory=useDraftMemory<any>({
+ key:'settings:draft',
+ get:()=>({profile:profile.value,settings:settings.value,memories:memories.value}),
+ set:value=>{
+  const clean: any=value&&typeof value==='object'?value:{}
+  if(clean.profile&&typeof clean.profile==='object')profile.value={...profile.value,...clean.profile}
+  if(clean.settings&&typeof clean.settings==='object')settings.value={...settings.value,...clean.settings}
+  if(Array.isArray(clean.memories))memories.value=clean.memories
+ },
+ delay:180,
+})
+settingsMemory.load()
+const memoMemory=useDraftMemory<string>({
+ key:'settings:memo',get:()=>memo.value,set:value=>{memo.value=typeof value==='string'?value:''},
+ isEmpty:value=>!value.trim(),delay:150,
+})
+memoMemory.load()
+function addMemo(){
+ const text=memo.value.trim()
+ if(!text)return
+ memories.value.unshift({id:uid(),created:created(),text})
+ memo.value=''
+ memoMemory.clear()
+}
 const month=computed(()=>s.usage.filter((r:any)=>r.created.startsWith(today().slice(0,7))).reduce((a:number,r:any)=>a+r.cost,0))
 watch(()=>f.param,id=>tab.value=id||'profile')
 async function save(){
@@ -14,6 +39,7 @@ async function save(){
  try{
  await f.save({profile:profile.value,settings:settings.value,memories:memories.value})
  if(key.value){await api('/api/key',{key:key.value});key.value='';s.configured=true}
+ settingsMemory.clear()
  f.toast('已保存设置')
  }finally{busy.value=false}
 }
@@ -25,12 +51,12 @@ async function backup(){download('DevForge-'+today()+'.json',JSON.stringify(awai
 async function restore(e:Event){
  const node=e.target as HTMLInputElement,file=node.files?.[0];node.value=''
  if(file&&confirm('仅导入自己的可信备份。将覆盖当前学习数据、项目路径和设置，继续吗？')){
-  await api('/api/restore',JSON.parse(await file.text()));location.reload()
+  await api('/api/restore',JSON.parse(await file.text()));settingsMemory.clear();memoMemory.clear();location.reload()
  }
 }
 async function clear(){
  if(confirm('永久清空学习档案与历史？项目源文件、API 设置和用量将保留。')){
- await api('/api/reset',{confirm:reset.value});location.reload()
+ await api('/api/reset',{confirm:reset.value});settingsMemory.clear();memoMemory.clear();location.reload()
  }
 }
 </script>
@@ -65,7 +91,7 @@ async function clear(){
    <div class="between" v-for="u in s.usage.slice(0,50)" :key="u.created"><span>{{u.created.replace('T',' ')}} · {{u.role}}</span><span>{{u.model}} · ¥ {{u.cost.toFixed(5)}}</span></div></section>
  </template>
  <section v-if="tab==='memory'" class="panel stack"><h2>导师记忆</h2><p class="muted">每次答辩后自动记录。修改或删除后，点击保存设置。</p>
-  <div class="row"><input v-model="memo" placeholder="想让导师记住什么？"><button class="btn" :disabled="!memo.trim()" @click="memories.unshift({id:uid(),created:created(),text:memo});memo=''"><Plus/>添加</button></div>
+  <div class="row"><input v-model="memo" placeholder="想让导师记住什么？"><button class="btn" :disabled="!memo.trim()" @click="addMemo"><Plus/>添加</button></div>
   <div v-for="(m,i) in memories" :key="m.id" class="row"><textarea v-model="m.text"></textarea><button class="icon-btn" title="删除记忆" @click="memories.splice(i,1)"><Trash2/></button></div>
  </section>
  <template v-if="tab==='data'">

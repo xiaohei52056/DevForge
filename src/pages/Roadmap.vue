@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { ArrowRight, BookOpen, BriefcaseBusiness, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock3, FileCode2, GitBranch, Layers3, ListChecks, ListPlus, LoaderCircle, Network, Plus, Search, Sparkles, Target, Trophy, X } from 'lucide-vue-next'
 import { useForge } from '../store'
+import { useDraftMemory } from '../draft'
 
 const f = useForge(), s = f.s
 const chosen = ref<number>(Number(f.param) || f.task.stage || 1)
@@ -80,6 +81,24 @@ const directions = computed(() => {
     return {...entry,gap,matches,count:jobs.length}
   }).sort((a:any,b:any) => b.matches-a.matches)
 })
+const directionMemory = useDraftMemory<{query:string,filter:string}>({
+  key: 'roadmap:filters',
+  get: () => ({query:query.value, filter:filter.value}),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    query.value = typeof clean.query === 'string' ? clean.query : ''
+    filter.value = typeof clean.filter === 'string' && ['all','open',...Object.keys(labels)].includes(clean.filter) ? clean.filter : 'all'
+  },
+  isEmpty: value => !value.query && value.filter === 'all',
+})
+directionMemory.load()
+const topicMemory = useDraftMemory<string>({
+  key: 'roadmap:topic',
+  get: () => customTopic.value,
+  set: value => { customTopic.value = typeof value === 'string' ? value : (s.capstone || '') },
+  isEmpty: value => !value.trim() || value.trim() === (s.capstone || '').trim(),
+})
+topicMemory.load()
 function choose(id:number) {
   chosen.value = id
   query.value = ''
@@ -91,6 +110,7 @@ async function topic(name:string) {
   try {
     await f.save({capstone:name.trim()})
     customTopic.value = s.capstone
+    topicMemory.clear()
     f.toast(s.capstone ? '选题已保存，可随时调整' : '已清除选题')
   } catch (e:any) { f.toast(e.message,'error') }
   finally { loading.value = false }
@@ -99,10 +119,38 @@ function blank() {
   return {stage:stage.value.id, title:'',brief:'',minutes:90,skills:'',lesson:'',steps:'',criteria:'',question:''}
 }
 const form = ref(blank())
+function normalizeTaskForm(value:any, base:any) {
+  const clean: any = value && typeof value === 'object' ? value : {}
+  const stageId = Number(clean.stage)
+  const minutes = Number(clean.minutes)
+  return {
+    stage: stages.value.some(g => g.id === stageId) ? stageId : base.stage,
+    title: typeof clean.title === 'string' ? clean.title : base.title,
+    brief: typeof clean.brief === 'string' ? clean.brief : base.brief,
+    minutes: Number.isFinite(minutes) ? minutes : base.minutes,
+    skills: typeof clean.skills === 'string' ? clean.skills : base.skills,
+    lesson: typeof clean.lesson === 'string' ? clean.lesson : base.lesson,
+    steps: typeof clean.steps === 'string' ? clean.steps : base.steps,
+    criteria: typeof clean.criteria === 'string' ? clean.criteria : base.criteria,
+    question: typeof clean.question === 'string' ? clean.question : base.question,
+  }
+}
+const taskMemory = useDraftMemory<any>({
+  key: 'roadmap:task-form',
+  get: () => form.value,
+  set: value => { form.value = normalizeTaskForm(value, form.value) },
+  delay: 180,
+})
 function create() {
-  form.value = blank()
+  taskMemory.flush()
+  const fallback = blank()
+  taskMemory.load('roadmap:task-form', () => { form.value = fallback })
   message.value = ''
   editor.value = true
+}
+function closeEditor() {
+  taskMemory.flush()
+  editor.value = false
 }
 function lines(value:string) {
   return value.split(/\n/).map(x => x.trim()).filter(Boolean)
@@ -127,6 +175,7 @@ async function add() {
       ...(steps.length ? {steps} : {}), ...(criteria.length ? {criteria} : {}),
       ...(item.question.trim() ? {question:item.question.trim()} : {}),
     })
+    taskMemory.clear()
     choose(item.stage)
     tree.value = false
     editor.value = false
@@ -287,9 +336,9 @@ async function generate() {
       </section>
     </div>
 
-    <div class="overlay" v-if="editor" @keydown.esc="!generating && !loading && (editor=false)">
+    <div class="overlay" v-if="editor" @keydown.esc="!generating && !loading && closeEditor()">
       <form class="modal stack" role="dialog" aria-modal="true" aria-label="添加训练任务" @submit.prevent="add">
-        <div class="between"><h2>添加训练任务</h2><button type="button" class="icon-btn" aria-label="关闭" @click="editor=false" :disabled="loading || generating"><X/></button></div>
+        <div class="between"><h2>添加训练任务</h2><button type="button" class="icon-btn" aria-label="关闭" @click="closeEditor" :disabled="loading || generating"><X/></button></div>
         <fieldset class="stack" :disabled="loading || generating">
           <div class="form-row">
             <label class="field">培训阶段<select v-model.number="form.stage"><option v-for="g of stages" :value="g.id" :key="g.id">{{g.title}} · {{projectName(g.project)}}</option></select></label>
@@ -312,7 +361,7 @@ async function generate() {
             </div>
           </details>
           <p v-if="message" class="small red">{{message}}</p>
-          <div class="row actions"><button type="button" class="btn" @click="editor=false">取消</button><button class="btn primary"><Plus/>加入培训路线</button></div>
+          <div class="row actions"><button type="button" class="btn" @click="closeEditor">取消</button><button class="btn primary"><Plus/>加入培训路线</button></div>
         </fieldset>
       </form>
     </div>

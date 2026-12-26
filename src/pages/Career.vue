@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ArrowRight, BriefcaseBusiness, CalendarDays, Check, CirclePlus, Copy, Download, FileText, ListPlus, Pencil, Plus, Send, Sparkles, Target, Trash2, Trophy, X } from 'lucide-vue-next'
 import { created, uid, useForge } from '../store'
+import { useDraftMemory } from '../draft'
 import { blankJob, downloadText, findSkills, jobStages, localDay, parseJob, skillStats, type Job, type Resume } from './jobAnalysis'
 import './career-common.css'
 
@@ -20,17 +21,80 @@ const filtered = computed(() => jobs.value.filter(j =>
 ))
 const job = computed(() => filtered.value.find(j => j.id === selected.value) || filtered.value[0])
 const report = computed(() => parseJob(job.value?.jd || ''))
-const feedback = ref(''), createTask = ref(true)
+const feedback = ref(''), createTask = ref(true), pickedStatus = ref('')
 const city = ref('')
 const statistics = computed(() => skillStats(jobs.value.filter(j => !city.value || j.city === city.value)))
 const cities = computed(() => Array.from(new Set(jobs.value.map(j => j.city).filter(Boolean))))
+const filterMemory = useDraftMemory<{search:string,filterStage:string,city:string}>({
+  key: 'career:filters',
+  get: () => ({search:search.value, filterStage:filterStage.value, city:city.value}),
+  set: value => {
+    if (!value || typeof value !== 'object') return
+    if (typeof value.search === 'string') search.value = value.search
+    if (typeof value.filterStage === 'string' && (!value.filterStage || jobStages.includes(value.filterStage))) filterStage.value = value.filterStage
+    if (typeof value.city === 'string') city.value = value.city
+  },
+  isEmpty: value => !value.search && !value.filterStage && !value.city,
+})
+filterMemory.load()
+if (f.param) { search.value = ''; filterStage.value = '' }
 const draft = ref(blankJob())
 const preview = computed(() => parseJob(draft.value.jd))
 const editing = ref<'job' | 'resume' | 'remove' | ''>('')
 const inProgress = ref(false)
 const resume = ref<Resume>({ id: '', name: '', text: '', date: '' })
+let jobDraftKey = 'career:job:new', resumeDraftKey = 'career:resume:new'
+const pickedJobForm = (value:any) => ({
+  title: value?.title || '', company: value?.company || '', city: value?.city || '', source: value?.source || '',
+  date: value?.date || '', status: value?.status || '收藏', jd: value?.jd || '', resume: value?.resume || '',
+  notes: value?.notes || '', salary: value?.salary ?? '', months: value?.months ?? 12, bonus: value?.bonus ?? '',
+  offer: value?.offer || '',
+})
+const pickedResumeForm = (value:any) => ({ name: value?.name || '', text: value?.text || '', date: value?.date || '' })
+const jobMemory = useDraftMemory<any>({
+  key: () => jobDraftKey,
+  get: () => pickedJobForm(draft.value),
+  set: value => { if (value && typeof value === 'object') draft.value = {...draft.value, ...pickedJobForm(value)} },
+  isEmpty: value => jobDraftKey.endsWith(':new') && !value.title.trim() && !value.company.trim() && !value.jd.trim() && !value.notes.trim() && !value.source.trim(),
+  delay: 180,
+})
+const resumeMemory = useDraftMemory<any>({
+  key: () => resumeDraftKey,
+  get: () => pickedResumeForm(resume.value),
+  set: value => { if (value && typeof value === 'object') resume.value = {...resume.value, ...pickedResumeForm(value)} },
+  isEmpty: value => resumeDraftKey.endsWith(':new') && !value.name.trim() && !value.text.trim(),
+  delay: 180,
+})
 const submitted = computed(() => jobs.value.filter(j => j.status !== '收藏' && (j.status !== '已放弃' || j.history?.some(h => !['收藏', '已放弃'].includes(h.status)))))
 const schedule = ref(''), event = ref('面试')
+const followupMemory = useDraftMemory<any>({
+  key: () => 'career:followup:' + (job.value?.id || ''),
+  get: () => ({pickedStatus:pickedStatus.value, event:event.value, schedule:schedule.value, feedback:feedback.value, createTask:createTask.value}),
+  set: value => {
+    const j = job.value
+    const clean: any = value && typeof value === 'object' ? value : {}
+    pickedStatus.value = typeof clean.pickedStatus === 'string' ? clean.pickedStatus : (j?.status || '收藏')
+    event.value = typeof clean.event === 'string' ? clean.event : '面试'
+    schedule.value = typeof clean.schedule === 'string' ? clean.schedule : ''
+    feedback.value = typeof clean.feedback === 'string' ? clean.feedback : ''
+    createTask.value = typeof clean.createTask === 'boolean' ? clean.createTask : true
+  },
+  isEmpty: value => {
+    const j = job.value
+    return value.pickedStatus === (j?.status || '收藏') && value.event === '面试' && !value.schedule && !value.feedback.trim() && value.createTask === true
+  },
+  delay: 180,
+})
+function loadFollowup(j?: Job) {
+  followupMemory.load('career:followup:' + (j?.id || ''), () => {
+    pickedStatus.value = j?.status || '收藏'
+    schedule.value = j?.schedule || ''
+    event.value = j?.event || '面试'
+    feedback.value = ''
+    createTask.value = true
+  })
+}
+watch(() => job.value?.id, () => loadFollowup(job.value), { immediate: true })
 const reviewed = computed(() => {
   const map = new Map<string, { status: string; taskId: string }>()
   for (const e of s.evidence) {
@@ -47,23 +111,24 @@ const unverified = computed(() => report.value.skills.filter(row => !verified(ro
 const salaryText = (j: Job) => j.salary && j.months ? '¥' + (j.salary * j.months + Number(j.bonus)).toLocaleString('zh-CN') : '待补充'
 const existing = (name: string) => f.tasks.find((t: any) => t.title === '岗位补强 · ' + name)
 const latestResume = (j: Job) => resumes.value.find(r => r.id === j.resume)
-const pickedStatus = ref('')
 const stageColor = (status: string) => ['Offer', '已入职'].includes(status) ? 'green' : ['面试','笔试'].includes(status) ? 'blue' : 'purple'
 
 watch(() => f.param, (id) => { if (id) pick(id) })
-watch(() => job.value, (j) => {
-  pickedStatus.value = j?.status || '收藏'
-  schedule.value = j?.schedule || ''
-  event.value = j?.event || '面试'
-}, { immediate: true })
-watch(() => job.value?.id, () => { feedback.value = '' })
 
 function pick(id: string) {
   selected.value = id
   search.value = ''; filterStage.value = ''; tab.value = 0
 }
+function closeEditor() {
+  jobMemory.flush()
+  resumeMemory.flush()
+  editing.value = ''
+}
 function editJob(j?: Job) {
-  draft.value = { ...blankJob(), ...j, city: j?.city ?? s.profile.city }
+  jobMemory.flush(); resumeMemory.flush()
+  jobDraftKey = 'career:job:' + (j?.id || 'new')
+  const fallback = { ...blankJob(), ...j, city: j?.city ?? s.profile.city }
+  jobMemory.load(jobDraftKey, () => { draft.value = fallback })
   editing.value = 'job'
 }
 async function persist(data: any) {
@@ -83,6 +148,7 @@ async function saveJob() {
   const j = draft.value
   if (!j.company.trim() || !j.title.trim() || !j.jd.trim()) return f.toast('请填写公司、岗位和职位描述', 'error')
   await upsert(j, j.id ? '更新岗位资料' : '收录岗位')
+  jobMemory.clear()
   editing.value = ''
   f.toast('已保存岗位与技能分析', 'success')
 }
@@ -94,6 +160,7 @@ async function progress(j: Job) {
   const skills = findSkills(reflection)
   await upsert({ ...j, status: pickedStatus.value, event: event.value, schedule: schedule.value, feedback: reflection || j.feedback }, text)
   feedback.value = ''
+  followupMemory.clear()
   if (reflection && createTask.value) {
     try {
       await practice(skills[0] || unverified.value[0]?.name || '面试表达', reflection)
@@ -121,7 +188,10 @@ async function practice(name: string, reflection = '') {
   } finally { inProgress.value = false }
 }
 function newResume(r?: Resume, copy = false) {
-  resume.value = { id: copy ? '' : r?.id || '', name: (r?.name || '') + (copy ? ' · 新版' : ''), date: localDay(), text: r?.text || '' }
+  jobMemory.flush(); resumeMemory.flush()
+  resumeDraftKey = copy ? 'career:resume:copy:' + (r?.id || 'new') : r ? 'career:resume:' + r.id : 'career:resume:new'
+  const fallback = { id: copy ? '' : r?.id || '', name: (r?.name || '') + (copy ? ' · 新版' : ''), date: localDay(), text: r?.text || '' }
+  resumeMemory.load(resumeDraftKey, () => { resume.value = fallback })
   editing.value = 'resume'
 }
 function fromEvidence() {
@@ -134,18 +204,26 @@ async function saveResume() {
   if (!resume.value.name.trim() || !resume.value.text.trim()) return f.toast('请填写简历版本和内容', 'error')
   const r = { ...resume.value, id: resume.value.id || uid() }
   await persist({ resumes: [r, ...resumes.value.filter(item => item.id !== r.id)] })
+  resumeMemory.clear()
   editing.value = ''
   f.toast('简历已保存至本地', 'success')
 }
 const removeTarget = ref<Job | Resume>()
 function confirmRemove(item: Job | Resume) {
+  jobMemory.flush(); resumeMemory.flush()
   removeTarget.value = item; editing.value = 'remove'
 }
 async function remove(item: Job | Resume) {
   if ('company' in item) {
     await persist({ jobs: jobs.value.filter(j => j.id !== item.id) })
     if (!cities.value.includes(city.value)) city.value = ''
-  } else await persist({ resumes: resumes.value.filter(r => r.id !== item.id), jobs: jobs.value.map(j => j.resume === item.id ? { ...j, resume: '' } : j) })
+    jobMemory.clear('career:job:' + item.id)
+    followupMemory.clear('career:followup:' + item.id)
+  } else {
+    await persist({ resumes: resumes.value.filter(r => r.id !== item.id), jobs: jobs.value.map(j => j.resume === item.id ? { ...j, resume: '' } : j) })
+    resumeMemory.clear('career:resume:' + item.id)
+    resumeMemory.clear('career:resume:copy:' + item.id)
+  }
   editing.value = ''
 }
 </script>
@@ -294,9 +372,9 @@ async function remove(item: Job | Resume) {
       <button class="btn" @click="editJob()"><CirclePlus :size="16"/>录入第一份 JD</button>
     </div>
 
-    <div v-if="editing" class="overlay" @keydown.esc="editing=''">
+    <div v-if="editing" class="overlay" @keydown.esc="closeEditor">
       <form v-if="editing === 'job'" class="modal stack" role="dialog" aria-modal="true" aria-label="岗位资料" @submit.prevent="saveJob">
-        <div class="row between"><h2>{{draft.id ? '编辑岗位' : '添加岗位'}}</h2><button type="button" class="icon-btn" aria-label="关闭" @click="editing=''"><X :size="18"/></button></div>
+        <div class="row between"><h2>{{draft.id ? '编辑岗位' : '添加岗位'}}</h2><button type="button" class="icon-btn" aria-label="关闭" @click="closeEditor"><X :size="18"/></button></div>
         <div class="pair">
           <label class="field">岗位名称<input required v-model.trim="draft.title" maxlength="90" placeholder="Java 后端工程师"/></label>
           <label class="field">公司<input required v-model.trim="draft.company" maxlength="90" placeholder="公司全称或简称"/></label>
@@ -319,10 +397,10 @@ async function remove(item: Job | Resume) {
           </div>
           <label class="field">入职条件与考虑因素<textarea v-model="draft.offer" rows="2" maxlength="2000" placeholder="福利、通勤、团队、截止时间…"/></label>
         </template>
-        <div class="row between"><button type="button" class="btn ghost" @click="editing=''">取消</button><button class="btn primary" :disabled="inProgress">保存并分析</button></div>
+        <div class="row between"><button type="button" class="btn ghost" @click="closeEditor">取消</button><button class="btn primary" :disabled="inProgress">保存并分析</button></div>
       </form>
       <form v-else-if="editing === 'resume'" class="modal stack" role="dialog" aria-modal="true" aria-label="简历版本" @submit.prevent="saveResume">
-        <div class="row between"><h2>{{resume.id ? '编辑简历' : '新建简历版本'}}</h2><button type="button" class="icon-btn" aria-label="关闭" @click="editing=''"><X :size="18"/></button></div>
+        <div class="row between"><h2>{{resume.id ? '编辑简历' : '新建简历版本'}}</h2><button type="button" class="icon-btn" aria-label="关闭" @click="closeEditor"><X :size="18"/></button></div>
         <label class="field">版本名称<input v-model.trim="resume.name" required maxlength="100" placeholder="Java 校招 · 第一版"/></label>
         <label class="field">简历正文<textarea v-model="resume.text" required rows="13" maxlength="50000" placeholder="在此粘贴或编辑 Markdown 简历…"/></label>
         <div class="row between wrap"><button type="button" class="btn" @click="fromEvidence"><Sparkles :size="15"/>引入训练证据</button>
@@ -331,7 +409,7 @@ async function remove(item: Job | Resume) {
       <div v-else-if="removeTarget" class="modal stack" role="alertdialog" aria-modal="true">
         <h2>确认删除{{ 'company' in removeTarget ? '岗位及其投递记录' : '简历并解除岗位关联' }}？</h2>
         <p>{{'company' in removeTarget ? removeTarget.company + ' · ' + removeTarget.title : removeTarget.name}}　此操作无法撤销。</p>
-        <div class="row between"><button class="btn" @click="editing=''">取消</button><button class="btn danger" :disabled="inProgress" @click="remove(removeTarget)">确认删除</button></div>
+        <div class="row between"><button class="btn" @click="closeEditor">取消</button><button class="btn danger" :disabled="inProgress" @click="remove(removeTarget)">确认删除</button></div>
       </div>
     </div>
   </section>

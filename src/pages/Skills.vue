@@ -3,9 +3,21 @@ import {computed,ref} from 'vue'
 import {Search,ChevronRight,Download,Award,X} from 'lucide-vue-next'
 import Radar from '../Radar.vue'
 import {useForge,download,today} from '../store'
+import {useDraftMemory} from '../draft'
 const f=useForge(),s=f.s
 const query=ref(''),chosen=ref(''),filter=ref('全部状态')
 const levels=['全部状态','未接触','已学习','已练习','AI辅助完成','独立完成','实战验证','待复习']
+const filterMemory=useDraftMemory<{query:string,filter:string}>({
+ key:'skills:filters',
+ get:()=>({query:query.value,filter:filter.value}),
+ set:value=>{
+  const clean: any=value&&typeof value==='object'?value:{}
+  query.value=typeof clean.query==='string'?clean.query:''
+  filter.value=typeof clean.filter==='string'&&levels.includes(clean.filter)?clean.filter:'全部状态'
+ },
+ isEmpty:value=>!value.query&&value.filter==='全部状态',
+})
+filterMemory.load()
 const records=(name:string)=>s.evidence.filter((r:any)=>r.skill===name)
 const skills=computed(()=>Array.from(new Set<string>([...s.evidence.map((e:any)=>e.skill),...f.tasks.flatMap(t=>t.skills)])).map(name=>{
  const rows=records(name)

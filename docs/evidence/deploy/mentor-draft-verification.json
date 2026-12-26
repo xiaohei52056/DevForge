@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-26T13:24:35.081Z",
+  "started_at": "2026-12-26T13:44:34.543Z",
   "url": "http://134.175.132.41/DevForge/",
   "after_typing_new": {
     "value": "草稿记忆测试：\n切换页面后这段输入不能丢。",
@@ -63,18 +63,18 @@
   "send_mode": "cloud-model-select",
   "after_local_send": {
     "value": "",
-    "active": "eda81e51-5e35-453d-83a2-2de144983a41",
+    "active": "2e170a35-d5c9-44a6-ac17-989a469deaf3",
     "keys": {
       "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
-      "devforge:mentor:active": "eda81e51-5e35-453d-83a2-2de144983a41"
+      "devforge:mentor:active": "2e170a35-d5c9-44a6-ac17-989a469deaf3"
     }
   },
   "after_send_reload": {
     "value": "",
-    "active": "eda81e51-5e35-453d-83a2-2de144983a41",
+    "active": "2e170a35-d5c9-44a6-ac17-989a469deaf3",
     "keys": {
       "devforge:mentor:draft:6b8764fc-0c0f-4da0-b29c-e6f37a384c0d": "会话 B 的未发送思考：先检查登录鉴权。",
-      "devforge:mentor:active": "eda81e51-5e35-453d-83a2-2de144983a41"
+      "devforge:mentor:active": "2e170a35-d5c9-44a6-ac17-989a469deaf3"
     }
   },
   "cleanup": {

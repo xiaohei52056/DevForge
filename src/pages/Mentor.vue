@@ -4,6 +4,8 @@ import {Plus,Send,Trash2,Bookmark,Square,Brain,Settings2,History,X,ImagePlus} fr
 import {roles} from './incidents'
 import {DEEPSEEK_MODELS} from '../models'
 import {useForge,markdown,uid,created,plusDays,api,apiUrl,base} from '../store'
+import {readAttachmentDraft,writeAttachmentDraft,removeAttachmentDraft} from '../attachments'
+import {useDraftMemory} from '../draft'
 const f=useForge(),s=f.s
 const MODEL_KEY='devforge:mentor:model'
 const validModel=(id:string)=>DEEPSEEK_MODELS.some(m=>m.id===id)
@@ -31,6 +33,25 @@ const task=computed(()=>f.tasks.find(t=>t.id===taskId.value)||f.task)
 const draft=ref(f.prompt||readDraft(selected.value)),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=computed(()=>s.configured),historyOpen=ref(false)
 const chatModel=()=>chat.value?.model&&validModel(chat.value.model)?chat.value.model:preferredModel()
 const model=ref(chatModel()),modelInfo=computed(()=>DEEPSEEK_MODELS.find(m=>m.id===model.value)||DEEPSEEK_MODELS[0]!)
+const optionsMemory=useDraftMemory<{role:string,mode:string,taskId:string,hint:number}>({
+ key:()=>'mentor:options:'+(selected.value||NEW_CHAT),
+ get:()=>({role:role.value,mode:mode.value,taskId:taskId.value,hint:hint.value}),
+ set:value=>{
+  const clean:any=value&&typeof value==='object'?value:{}
+  if(typeof clean.role==='string'&&roles.some(r=>r.name===clean.role))role.value=clean.role
+  if(typeof clean.mode==='string'&&['教学','引导','工作'].includes(clean.mode))mode.value=clean.mode
+  if(typeof clean.taskId==='string'&&f.tasks.some((t:any)=>t.id===clean.taskId))taskId.value=clean.taskId
+  const h=Number(clean.hint)
+  if(Number.isInteger(h)&&h>=0&&h<=4)hint.value=h
+ },
+ isEmpty:value=>{
+  const c=chat.value
+  return value.role===(c?.role||'技术导师')&&value.mode===(c?.mode||'教学')
+   &&value.taskId===(c?.taskId||f.task.id)&&value.hint===(c?.hint||0)
+ },
+ delay:150,
+})
+optionsMemory.load()
 let activeDraftKey=draftKey(selected.value), suppressDraftWrite=false
 function saveActiveChat(){try{localStorage.setItem(ACTIVE_KEY,selected.value||NEW_CHAT)}catch{}}
 function loadDraftFor(id:string){
@@ -42,10 +63,45 @@ function loadDraftFor(id:string){
 saveActiveChat()
 watch(draft,v=>{if(!suppressDraftWrite)writeDraft(activeDraftKey,v)},{flush:'sync',immediate:true})
 const MAX_ATTACH=4
-const attachments=ref<{id:string,data:string,name:string}[]>([])
+type PendingAttachment={id:string,data:string,name:string}
+const attachments=ref<PendingAttachment[]>([])
+const ATTACH_PREFIX='mentor:attachments:'
+const attachKey=(id:string)=>ATTACH_PREFIX+(id||NEW_CHAT)
+let activeAttachKey=attachKey(selected.value),attachSeq=0,attachReady=false,attachSuppress=false
+function persistAttachments(key=activeAttachKey,list=attachments.value){
+ if(!key)return
+ const clean=list.filter(a=>a&&typeof a.data==='string'&&a.data)
+ if(!clean.length||modelInfo.value.vision===false){void removeAttachmentDraft(key);return}
+ void writeAttachmentDraft(key,clean)
+}
+function flushAttachments(){
+ if(attachReady)persistAttachments(activeAttachKey)
+}
+async function loadAttachments(id:string){
+ const key=attachKey(id),token=++attachSeq
+ attachSuppress=true;attachReady=false;attachments.value=[];activeAttachKey=key
+ try{
+  const saved=await readAttachmentDraft<PendingAttachment[]>(key)
+  if(token!==attachSeq)return
+  if(Array.isArray(saved)&&saved.length){
+   if(modelInfo.value.vision===false)void removeAttachmentDraft(key)
+   else attachments.value=saved.filter(a=>a&&typeof a.data==='string'&&a.data).slice(0,MAX_ATTACH)
+  }
+ }catch{}
+ finally{if(token===attachSeq){attachReady=true;attachSuppress=false}}
+}
+watch(attachments,list=>{
+ if(attachSuppress||!attachReady)return
+ const key=activeAttachKey,snapshot=list.slice()
+ persistAttachments(key,snapshot)
+},{deep:true})
 watch(model,id=>{
  try{localStorage.setItem(MODEL_KEY,id)}catch{}
- if(modelInfo.value.vision===false&&attachments.value.length){attachments.value=[];f.toast('DeepSeek-V4-Pro 仅支持文本，已移除图片附件','info')}
+ if(modelInfo.value.vision===false&&attachments.value.length){
+  attachments.value=[]
+  if(attachReady&&activeAttachKey)void removeAttachmentDraft(activeAttachKey)
+  f.toast('DeepSeek-V4-Pro 仅支持文本，已移除图片附件','info')
+ }
 })
 const fileInput=ref<HTMLInputElement>()
 const lightbox=ref('')
@@ -56,16 +112,24 @@ function stop(){controller?.abort()}
 function scroll(){nextTick(()=>{if(feed.value)feed.value.scrollTop=feed.value.scrollHeight})}
 function open(id='', discardDraft=false){
  if(busy.value)return
- if(!discardDraft)writeDraft(activeDraftKey,draft.value)
- selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;mode.value=chat.value?.mode||'教学';hint.value=chat.value?.hint||0;model.value=chatModel()
+ if(!discardDraft){writeDraft(activeDraftKey,draft.value);flushAttachments();optionsMemory.flush()}
+ else{
+  if(activeAttachKey)void removeAttachmentDraft(activeAttachKey)
+ }
+ selected.value=id
+ optionsMemory.load('mentor:options:'+(id||NEW_CHAT),()=>{
+  role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;mode.value=chat.value?.mode||'教学';hint.value=chat.value?.hint||0
+ })
+ model.value=chatModel()
  if(discardDraft)try{localStorage.removeItem(draftKey(id))}catch{}
- loadDraftFor(id);saveActiveChat();attachments.value=[];historyOpen.value=false;scroll()
+ loadDraftFor(id);saveActiveChat();void loadAttachments(id);historyOpen.value=false;scroll()
 }
 function newChat(){open()}
 function onKey(e:KeyboardEvent){if(e.key==='Escape'){historyOpen.value=false;lightbox.value=''}}
 watch(()=>f.param,id=>open(id))
-onMounted(()=>{scroll();window.addEventListener('keydown',onKey)})
-onBeforeUnmount(()=>window.removeEventListener('keydown',onKey))
+const onAttachmentUnload=()=>flushAttachments()
+onMounted(()=>{scroll();window.addEventListener('keydown',onKey);window.addEventListener('beforeunload',onAttachmentUnload);void loadAttachments(selected.value)})
+onBeforeUnmount(()=>{flushAttachments();window.removeEventListener('keydown',onKey);window.removeEventListener('beforeunload',onAttachmentUnload)})
 function pickImage(){fileInput.value?.click()}
 async function compressImage(file:File){
  if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type))throw Error('仅支持 JPEG、PNG、WebP、GIF 图片')
@@ -131,7 +195,14 @@ async function send(){
  const persist=()=>f.save({chats:[c,...s.chats.filter((x:any)=>x.id!==id)]})
  try{
   id=selected.value||uid()
-  if(selected.value!==id){activeDraftKey=draftKey(id);selected.value=id;saveActiveChat()}
+  optionsMemory.flush()
+  if(selected.value!==id){
+   activeDraftKey=draftKey(id);selected.value=id;saveActiveChat()
+   const previousAttachKey=activeAttachKey
+   activeAttachKey=attachKey(id)
+   if(previousAttachKey)void removeAttachmentDraft(previousAttachKey)
+   optionsMemory.load('mentor:options:'+id)
+  }
   history=chat.value?.messages||[]
   c={id,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,model:model.value,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value,...(imageData.length?{images:imageData}:{})}]}
   await persist();selected.value=id;scroll()
@@ -158,7 +229,10 @@ async function send(){
   await persist()
   if(cloud.value)s.usage=(await api('/api/state')).usage
  }catch(e:any){
-  if(!history.length){activeDraftKey=draftKey('');selected.value='';saveActiveChat()}
+  if(!history.length){
+   activeDraftKey=draftKey('');selected.value='';activeAttachKey=attachKey('');saveActiveChat()
+   optionsMemory.load('mentor:options:'+NEW_CHAT)
+  }
   draft.value=original
   if(pending.length)attachments.value=pending
   f.toast(e.name==='AbortError'?'已停止回复':e.message,'error')

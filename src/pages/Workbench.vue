@@ -2,6 +2,7 @@
 import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue'
 import { ArrowRight, ArrowUpRight, BookOpen, Check, CircleCheck, Clock3, FileCode2, FileText, FolderGit2, History, ListChecks, Maximize2, MessageSquareText, Minimize2, Paperclip, Route, Save, Send, Sparkles, Target, X } from 'lucide-vue-next'
 import { api, created, markdown, useForge } from '../store'
+import { useDraftMemory } from '../draft'
 
 const f = useForge(), s = f.s
 const task = computed(() => f.tasks.find((t:any) => t.id === f.param) || f.task)
@@ -21,6 +22,12 @@ const tabs = [
 ]
 const dimensions = ['需求理解','方案设计','编码执行','问题解决','结果验证']
 const tab = ref(0), busy = ref(false), reading = ref(false), deep = ref(false)
+const deepMemory = useDraftMemory<boolean>({
+  key: () => 'workbench:deep:' + task.value.id,
+  get: () => deep.value,
+  set: value => { deep.value = value === true },
+  isEmpty: value => !value,
+})
 const stepIds = ref<number[]>([])
 const form = ref(blank())
 const pending = ref<{project:string,path:string,text:string}|null>(null)
@@ -55,7 +62,9 @@ function load() {
   } : blank()
   stepIds.value = [...(progress.value.steps || [])]
   tab.value = status.value === 'defense' ? 2 : status.value === 'done' ? 3 : (status.value === 'revise' || draft?.analysis || draft?.proof || draft?.files?.length) ? 1 : 0
+  deepMemory.flush()
   deep.value = false
+  deepMemory.load()
   saved.value = draft ? '已恢复草稿' : ''
   unsaved.value = false
   error.value = ''

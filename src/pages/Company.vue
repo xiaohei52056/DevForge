@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Bell, BellOff, BriefcaseBusiness, CheckCheck, CodeXml, GraduationCap, ListPlus, MailOpen, MessagesSquare, Radio, Send, Server, ShieldCheck, Users, Waypoints, Workflow } from 'lucide-vue-next'
 import { uid, useForge } from '../store'
+import { useDraftMemory } from '../draft'
 import { createIncident, roles, type Incident } from './incidents'
 import './career-common.css'
 
@@ -21,14 +22,27 @@ const pendingOnly = ref(false)
 const shown = computed(() => inbox.value.filter(i => !pendingOnly.value || !i.reply))
 const advice = computed(() => active.value?.checks || ['标记可启动的前端与后端入口', '记录一条请求涉及的控制器、服务和数据库访问层', '附上可验证的调用路径，不确定处单独标注'])
 
+const replyMemory = useDraftMemory<{priority:string,draft:string}>({
+  key: () => 'company:reply:' + (active.value?.id || ''),
+  get: () => ({priority:priority.value, draft:draft.value}),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    priority.value = typeof clean.priority === 'string' ? clean.priority : '先评估再排期'
+    draft.value = typeof clean.draft === 'string' ? clean.draft : ''
+  },
+  isEmpty: value => value.priority === '先评估再排期' && !value.draft.trim(),
+  delay: 180,
+})
 watch(() => f.param, id => {
   currentId.value = id
   pendingOnly.value = false
 })
 watch(() => active.value?.id, () => {
-  draft.value = ''
-  priority.value = '先评估再排期'
-})
+  replyMemory.load('company:reply:' + (active.value?.id || ''), () => {
+    draft.value = ''
+    priority.value = '先评估再排期'
+  })
+}, { immediate: true })
 
 async function persist(update: any) {
   busy.value = true
@@ -67,6 +81,7 @@ async function respond(i: Incident) {
   if (!/分钟|小时|[0-9点时]:?\d*分|点前|今日|今天|明[日天]|同步|汇报|反馈/.test(draft.value)) parts.push('补充下一次同步的时间和方式。')
   if (!/测试|验证|检查|排查|确认|复现|比较|核对|查看|分析|日志/.test(draft.value)) parts.push('给出一项可执行的排查或验证动作。')
   await modify(i, { read: true, priority: priority.value, reply: draft.value.trim(), review: parts.join('') || '回复包含行动和时间线索，继续对照下方要点自查。' })
+  replyMemory.clear()
   if (pendingOnly.value) pendingOnly.value = false
   f.toast('模拟回复已保存', 'success')
 }

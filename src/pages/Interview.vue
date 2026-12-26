@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, BadgeCheck, BookOpen, Bot, BriefcaseBusiness, Check, CodeXml, Download, Gauge, History, ListPlus, MessageSquareText, Network, Play, Search, Send, UserRound, Volume2 } from 'lucide-vue-next'
 import { created, uid, useForge } from '../store'
+import { useDraftMemory } from '../draft'
 import { downloadText, parseJob, type Job } from './jobAnalysis'
 import { localReview, modelPrompt, modes, parseAssessment, questionFor, reportText, summarize, type Reply, type Session } from './interviewModel'
 import './career-common.css'
@@ -16,6 +17,13 @@ const mode = ref(f.param && chosenJob.value ? 7 : 0)
 const entry = ref<Session>()
 const resumeId = ref('')
 const answering = ref('')
+const answerMemory = useDraftMemory<string>({
+  key: () => 'interview:answer:' + (entry.value?.id || ''),
+  get: () => answering.value,
+  set: value => { answering.value = typeof value === 'string' ? value : '' },
+  isEmpty: value => !value.trim(),
+  delay: 150,
+})
 const total = ref(3)
 const deep = ref(false)
 const busy = ref(false)
@@ -28,6 +36,25 @@ const choices = computed(() => {
 })
 const selectedTask = ref(choices.value[0]?.id || '')
 const task = computed(() => f.tasks.find(t => t.id === selectedTask.value) || f.task)
+const setupMemory = useDraftMemory<any>({
+  key: 'interview:setup',
+  get: () => ({mode:mode.value, chosenJob:chosenJob.value, selectedTask:selectedTask.value, total:total.value, deep:deep.value}),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    const m = Number(clean.mode)
+    if (Number.isInteger(m) && m >= 0 && m <= 7) mode.value = m
+    if (typeof clean.chosenJob === 'string' && jobs.value.some(j => j.id === clean.chosenJob)) chosenJob.value = clean.chosenJob
+    if (typeof clean.selectedTask === 'string' && choices.value.some((t:any) => t.id === clean.selectedTask)) selectedTask.value = clean.selectedTask
+    const len = Number(clean.total)
+    if (len === 3 || len === 5) total.value = len
+    if (typeof clean.deep === 'boolean') deep.value = s.configured ? clean.deep : false
+  },
+  isEmpty: value => value.mode === 0 && value.total === 3 && !value.deep
+    && (!jobs.value.length || value.chosenJob === jobs.value[0].id)
+    && value.selectedTask === (choices.value[0]?.id || ''),
+})
+setupMemory.load()
+if (f.param && jobs.value.some(j => j.id === f.param)) { mode.value = 7; chosenJob.value = f.param }
 const jobSkills = computed(() => parseJob(job.value?.jd || '').skills.map(i => i.name))
 const profile = computed(() => s.projects.find((p: any) => p.id === task.value.project)?.name || '当前项目')
 const report = computed(() => entry.value ? [true, false].map(ai => ({
@@ -79,21 +106,26 @@ async function begin() {
   try {
     await record(run)
     historyOpen.value = false
-    answering.value = ''
+    answerMemory.load('interview:answer:' + run.id, () => { answering.value = '' })
     failed.value = ''
   } finally { busy.value = false }
 }
 function load(item: Session) {
   entry.value = item; historyOpen.value = false
-  deep.value = false; answering.value = item.draft || ''; failed.value = ''
+  answerMemory.load('interview:answer:' + item.id, () => { answering.value = item.draft || '' })
+  failed.value = ''
 }
 async function leave() {
   synth?.cancel()
+  const id = entry.value?.id
   if (entry.value?.question && answering.value !== (entry.value.draft || '')) {
     busy.value = true
-    try { await record({ ...entry.value, draft: answering.value }) } finally { busy.value = false }
-  }
-  entry.value = undefined; deep.value = false; answering.value = ''
+    try {
+      await record({ ...entry.value, draft: answering.value })
+      if (id) answerMemory.clear('interview:answer:' + id)
+    } finally { busy.value = false }
+  } else if (id) answerMemory.clear('interview:answer:' + id)
+  entry.value = undefined; answering.value = ''
 }
 async function respond() {
   if (!entry.value || !answering.value.trim() || busy.value) return
@@ -118,6 +150,7 @@ async function respond() {
     updated.question = updated.rounds.length >= item.total ? '' : (next || questionFor(updated))
     await record(updated)
     answering.value = ''
+    answerMemory.clear('interview:answer:' + item.id)
   } finally { busy.value = false }
 }
 async function followup() {
@@ -143,6 +176,7 @@ async function remove(id: string) {
   busy.value = true
   try {
     await f.save({ interviews: sessions.value.filter(i => i.id !== id) })
+    answerMemory.clear('interview:answer:' + id)
     resumeId.value = ''
   } finally { busy.value = false }
 }

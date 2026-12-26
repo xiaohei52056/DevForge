@@ -89,6 +89,15 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 | 考易通回归 | `GET /` 200（575 B）、`GET /api/health` 200 `easyexam-server UP 0.3.0-day2` |
 | 公网端口探测 | 8000/8790/8080/3306/443 均 CLOSED/FILTERED；仅 80 对外开放（22 为 SSH） |
 
+### 2026-12-26 全站输入框、弹窗表单与附件草稿记忆
+
+- **范围**：为含输入框、筛选、弹窗表单与附件上传的页面统一补齐未提交内容记忆；登录密码、API Key、清空数据确认词和一次性备份恢复文件明确不暂存。
+- **通用设施**：新增 `src/draft.ts`（`devforge:draft:*` localStorage 草稿 composable，支持防抖保存、页面离开/卸载 flush、恢复前 `prepare` 避免默认值覆盖旧草稿、`clear()` 提交后清理、存储异常静默降级）与 `src/attachments.ts`（IndexedDB `devforge-drafts/attachments` 承载图片等大体积附件，不可用时回退 localStorage）。
+- **页面接入**：`Home`（提问/统计周期）、`Mentor`（文字按对话隔离 + 角色/模式/任务上下文/提示级别 + IndexedDB 图片附件，发送或删除会话后清理）、`Workbench`（新增 DeepSeek 开关记忆，原有服务端文字/附件草稿保留）、`Projects`（项目设置/新建、资料、新增训练弹窗）、`Career`（筛选、按岗位跟进表单、岗位与简历弹窗）、`Company`（按消息的优先级与回复）、`Lab`（筛选与按故障的排查草稿，重置/提交后清理）、`Interview`（面试设置、按场次的回答）、`Roadmap`（筛选、自定义选题、新增训练弹窗）、`Knowledge`（筛选、报告周期、笔记弹窗并隔离报告草稿）、`Settings`（未保存档案/设置/长期记忆与新增记忆输入，保存/恢复/清空后清理）、`Skills`（筛选）。
+- **测试**：`vue-tsc --noEmit` 通过；`npm test -- --run` **26/26**（3 个文件，新增 `tests/draft.test.ts` 4 项）；`pytest -q` **82 passed**（需将 `D:\Git\cmd` 加入 PATH）；`npm run build` 通过，前端入口为 `assets/index-BdX1cH81.js`。
+- **部署**：旧前端 `/opt/devforge/web` 备份到 `/opt/devforge/backup/drafts-20261226/web`（69 个文件），清空原目录后解压新包保持挂载 inode；`/DevForge/api/health` 正常，线上入口哈希已更新。仅前端资源更新，未重建后端容器。
+- **公网浏览器验收**：`verify_mentor_draft.js` 回归 `ok=true`；新增 `verify_drafts_ui.js`（`docs/evidence/deploy/drafts-memory-verification.json`）12 组场景全部 `ok=true`：首页提问与周期、能力档案筛选、AI 导师文字+角色/模式/任务/提示+图片附件（切页与刷新后恢复，截图 `devforge-drafts-mentor-attachment.png`）、项目新建弹窗、求职岗位弹窗（账户当前 0 个岗位，筛选未触发，仅验证弹窗草稿）、培训路线筛选与新增任务弹窗、知识库筛选与笔记弹窗、系统设置档案与长期记忆、模拟面试设置、虚拟公司回复、故障实验室筛选与排查草稿、今日工作台文字+附件（刷新后恢复）。测试使用独立浏览器上下文，结束时通过 `/api/state` 还原 `progress/current` 快照（`progressRestored=true`），控制台/页面/失败请求均为 0。
+
 ### 2026-12-26 AI 私人导师：可选择 DeepSeek 最新两个模型
 
 - **范围**：把 AI 导师输入框原来的「DeepSeek」勾选开关替换为模型下拉框，固定两个选项（以服务器 API Key 实时查询 `https://api.deepseek.com/models` 确认）：`DeepSeek-V4.1-Flash`（`deepseek-flash`，多模态，支持图片理解）与 `DeepSeek-V4-Pro`（`deepseek-v4-pro`，深度推理，仅文本）。系统设置页的「教学模型 / 评审与面试模型」同步改为二选一下拉，单价标签按两个模型分别标注。

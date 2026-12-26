@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ArrowRight, Bot, Bug, Check, CircleCheckBig, CircleX, History, Play, RotateCcw, Save, Search, ShieldCheck, Terminal } from 'lucide-vue-next'
 import { api, useForge } from '../store'
+import { useDraftMemory } from '../draft'
 
 type Experiment = { id:string; title:string; domain:string; level:number; issue:string; source:string; options:string[] }
 type Result = { ok:boolean; explanation:string; checks:{label:string; ok:boolean; actual:string; expected:string}[] }
@@ -16,8 +17,33 @@ const completed = computed(() => new Set<string>(s.evidence.filter((v:any) => v.
 const visible = computed(() => cases.value.filter(c => (!level.value || level.value===c.level)
   && [c.id, c.title,c.domain].join(' ').toLowerCase().includes(query.value.toLowerCase().trim())))
 const labels = ['全部难度','入门','进阶','挑战','高阶']
+const filterMemory = useDraftMemory<{query:string,level:number}>({
+  key: 'lab:filters',
+  get: () => ({query:query.value, level:level.value}),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    query.value = typeof clean.query === 'string' ? clean.query : ''
+    const n = Number(clean.level)
+    level.value = Number.isInteger(n) && n >= 0 && n < labels.length ? n : 0
+  },
+  isEmpty: value => !value.query && value.level === 0,
+})
+filterMemory.load()
 const initial = ref<Result>(), regression = ref<Result>(), chosen = ref(0)
 const reasoning = ref(''), cause = ref(''), summary = ref(''), busy = ref(false)
+const draftMemory = useDraftMemory<{choice:number,reasoning:string,cause:string,summary:string}>({
+  key: () => 'lab:draft:' + (current.value?.id || ''),
+  get: () => ({choice:chosen.value, reasoning:reasoning.value, cause:cause.value, summary:summary.value}),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    chosen.value = Number.isInteger(Number(clean.choice)) ? Number(clean.choice) : 0
+    reasoning.value = typeof clean.reasoning === 'string' ? clean.reasoning : ''
+    cause.value = typeof clean.cause === 'string' ? clean.cause : ''
+    summary.value = typeof clean.summary === 'string' ? clean.summary : ''
+  },
+  isEmpty: value => !value.choice && !value.reasoning.trim() && !value.cause.trim() && !value.summary.trim(),
+  delay: 150,
+})
 const showHistory = ref(false)
 
 async function fetchData() {
@@ -27,13 +53,35 @@ async function fetchData() {
   } catch (e:any) { loadError.value = e.message }
 }
 function reset(restore=false) {
-  const draft = restore ? s.labs[current.value?.id] : null
-  reasoning.value = draft?.reasoning || ''
-  cause.value = draft?.cause || ''
-  summary.value = draft?.summary || ''
-  chosen.value = draft?.choice ?? 0
   initial.value = regression.value = undefined
-  showHistory.value = !!(restore && previous.value && !draft)
+  if (!restore) {
+    draftMemory.clear()
+    reasoning.value = ''
+    cause.value = ''
+    summary.value = ''
+    chosen.value = 0
+    showHistory.value = false
+    return
+  }
+  const key = current.value?.id || ''
+  draftMemory.flush()
+  const serverDraft = s.labs[key]
+  const restoredLocal = draftMemory.load('lab:draft:' + key, () => {
+    reasoning.value = serverDraft?.reasoning || ''
+    cause.value = serverDraft?.cause || ''
+    summary.value = serverDraft?.summary || ''
+    chosen.value = serverDraft?.choice ?? 0
+    showHistory.value = !!(previous.value && !serverDraft)
+  })
+  if (restoredLocal) showHistory.value = false
+}
+function clearCurrentDraft() {
+  const key = current.value?.id
+  reset(false)
+  if (!key || !s.labs[key]) return
+  const labs = {...s.labs}
+  delete labs[key]
+  void f.save({labs}).catch(() => {})
 }
 onMounted(fetchData)
 watch(current, () => reset(true))
@@ -45,12 +93,16 @@ async function execute(action:'initial'|'fix'|'draft'|'submit') {
   busy.value = true
   try {
     if (action==='draft') {
+      draftMemory.flush()
       await f.save({labs:{...s.labs,[key]:values()}})
       f.toast('已保存排查草稿，继续时请重新验证', 'success')
     } else if (action==='submit') {
       const response = await api(url+'/report', values())
       await f.refresh()
-      if (key===current.value?.id) reset(true)
+      if (key===current.value?.id) {
+        draftMemory.clear('lab:draft:'+key)
+        reset(true)
+      }
       f.toast('已写入练习证据 · 本地评分 ' + response.score, 'success')
     } else {
       const result = await api(url+'/run', {choice:action==='fix'?chosen.value:0})
@@ -166,7 +218,7 @@ function consult() {
               <input type="radio" name="patch" :value="i+1" v-model="chosen" :disabled="busy" @change="regression=undefined" />{{opt}}
             </label>
             <div class="row between wrap">
-              <button class="btn ghost sm" @click="reset()" :disabled="busy"><RotateCcw/>重置本次输入</button>
+              <button class="btn ghost sm" @click="clearCurrentDraft" :disabled="busy"><RotateCcw/>重置本次输入</button>
               <button class="btn" :disabled="busy||!initial||!chosen" @click="execute('fix')"><Play/>运行回归验证</button>
             </div>
             <p v-if="regression" :class="['small',regression.ok?'green':'red']">{{regression.ok?'回归通过，可以提交复盘。':'断言仍有失败，请查看上方实际输出，调整方案。'}}</p>

@@ -1,0 +1,55 @@
+{
+  "started_at": "2026-12-26T13:49:43.888Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "sections": {
+    "home_question_and_week": {
+      "ok": true
+    },
+    "skills_filters": {
+      "ok": true
+    },
+    "mentor_text_options_attachment": {
+      "ok": true,
+      "image_count_after_reload": 1
+    },
+    "projects_modal": {
+      "ok": true
+    },
+    "career_filters_and_job_modal": {
+      "ok": true,
+      "filters_tested": false,
+      "note": "账户当前没有收录岗位，仅验证添加岗位弹窗草稿"
+    },
+    "roadmap_filters_and_task_modal": {
+      "ok": true
+    },
+    "knowledge_filters_and_note_modal": {
+      "ok": true
+    },
+    "settings_profile_and_memo": {
+      "ok": true
+    },
+    "interview_setup": {
+      "ok": true
+    },
+    "company_reply": {
+      "ok": true,
+      "incident": "部分用户看不到自己的数据"
+    },
+    "lab_filters_and_draft": {
+      "ok": true
+    },
+    "workbench_text_and_attachment": {
+      "ok": true,
+      "route": "#workbench/TF3FE24"
+    }
+  },
+  "cleanup": {
+    "restoreStatus": 200,
+    "progressRestored": true
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": [],
+  "ok": true
+}

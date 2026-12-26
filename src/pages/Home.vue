@@ -2,8 +2,14 @@
 import { computed,ref } from 'vue'
 import { Sun,Sunset,Moon,ArrowRight,Clock3,BookOpen,ChevronRight,GraduationCap,Box,Layers,Braces,SendHorizontal,FolderGit2,ChartNoAxesCombined,CalendarClock,Target,Sparkles,Flame,Activity,ArrowUpRight,CheckCircle2 } from 'lucide-vue-next'
 import { useForge,plusDays,duration,base } from '../store'
+import { useDraftMemory } from '../draft'
 import Radar from '../Radar.vue'
 const f=useForge(),s=f.s,hour=new Date().getHours(),question=ref('')
+const questionMemory=useDraftMemory<string>({
+ key:'home:question',get:()=>question.value,set:value=>{question.value=typeof value==='string'?value:''},
+ isEmpty:value=>!value.trim(),
+})
+questionMemory.load()
 const greeting=hour<6?'夜深了':hour<12?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
 const current=computed(()=>s.progress[f.task.id]?.status==='done'&&f.next.length?f.next[0]:f.task)
 const stage=computed(()=>s.stages.find((g:any)=>g.id===current.value.stage)||s.stages[0])
@@ -11,6 +17,11 @@ const project=computed(()=>s.projects.find((p:any)=>p.id===current.value.project
 const days=Math.max(1,Math.round((Date.parse(f.stamp)-Date.parse(s.created.slice(0,10)))/86400000)+1)
 const remaining=Math.ceil((Date.parse(s.profile.date)-Date.parse(f.stamp))/86400000)
 const week=ref(7)
+const weekMemory=useDraftMemory<number>({
+ key:'home:week',get:()=>week.value,set:value=>{const n=Number(value);if([7,14,30].includes(n))week.value=n},
+ isEmpty:value=>value===7,
+})
+weekMemory.load()
 const dates=computed(()=>Array.from({length:week.value},(_,i)=>plusDays(i+1-week.value)))
 const sum=computed(()=>dates.value.reduce((n,x)=>n+(s.time[x]||0),0))
 const state=computed(()=>s.progress[current.value.id])
@@ -30,7 +41,12 @@ const tip=computed(()=>{
   if(current.value.id==='A01')return '今天先别急着改代码。找到前端和后端的入口文件，试着画出一条请求从浏览器到数据库的完整路径。'
   return '建议先完成这一步：'+(current.value.steps[state.value?.steps?.length||0]||current.value.criteria[0])+'。记得保留验证过程，答辩时会用到。'
 })
-function send(){f.ask(question.value.trim()||'我想了解「'+current.value.title+'」的第一步，请结合项目给我一点提示。')}
+function send(){
+ const q=question.value.trim()
+ question.value=''
+ questionMemory.clear()
+ f.ask(q||'我想了解「'+current.value.title+'」的第一步，请结合项目给我一点提示。')
+}
 const top=Math.max(s.profile.hours,...Array.from({length:30},(_,i)=>(s.time[plusDays(-i)]||0)/3600))
 </script>
 <template>

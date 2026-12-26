@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Bot, Boxes, Braces, BriefcaseBusiness, Check, Ch
   FileText, Folder, FolderGit2, GitBranch, GraduationCap, Leaf, Library, Link2, LoaderCircle, Pencil, Play, Plus, RefreshCw,
   ScrollText, Terminal, Trash2, X } from 'lucide-vue-next'
 import { api, markdown, uid, useForge } from '../store'
+import { useDraftMemory } from '../draft'
 
 const SourcePane = defineAsyncComponent(() => import('../components/SourcePane.vue'))
 const f = useForge(), s = f.s
@@ -27,6 +28,48 @@ const file = ref(''), source = ref<any>({}), selected = ref(''), part = ref(0), 
 const git = ref<any>(), gitTab = ref('status')
 const modal = ref(''), busy = ref(false), error = ref(''), loading = ref(false), saving = ref(false), pendingTest = ref('')
 const draft = ref<any>({}), doc = ref<any>({}), docId = ref('')
+type FormKind = 'project' | 'doc' | 'task'
+let formKind: FormKind = 'project', formNew = true, formTarget = ''
+const projectFormKey = (isNew: boolean, target = '') => 'projects:project:' + (isNew ? 'new' : (target || id.value || 'new'))
+const docFormKey = (target = '') => 'projects:doc:' + (target || 'new')
+const taskFormKey = () => 'projects:task:' + (id.value || 'new')
+const pickedProject = (value:any) => ({
+  id: value?.id || '', name: value?.name || '', description: value?.description || '',
+  path: value?.path || '', repo_url: value?.repo_url || '', repo_branch: value?.repo_branch || 'main',
+})
+const formMemory = useDraftMemory<any>({
+  key: () => formKind === 'doc' ? docFormKey(formTarget) : formKind === 'task' ? taskFormKey() : projectFormKey(formNew, formTarget),
+  get: () => formKind === 'doc'
+    ? doc.value
+    : formKind === 'task'
+      ? {name: draft.value?.name || '', description: draft.value?.description || ''}
+      : pickedProject(draft.value),
+  set: value => {
+    const clean: any = value && typeof value === 'object' ? value : {}
+    if (formKind === 'doc') doc.value = clean
+    else if (formKind === 'task') draft.value = {...draft.value, name: clean.name || '', description: clean.description || ''}
+    else draft.value = {...draft.value, ...pickedProject(clean)}
+  },
+  isEmpty: value => {
+    if (!value || typeof value !== 'object') return true
+    if (formKind === 'doc') return !String(value.title || '').trim() && !String(value.text || '').trim()
+    if (formKind === 'task') return !String(value.name || '').trim() && !String(value.description || '').trim()
+    return !String(value.name || '').trim() && !String(value.description || '').trim()
+      && !String(value.repo_url || '').trim() && !String(value.path || '').trim()
+      && (!value.repo_branch || String(value.repo_branch).trim() === 'main')
+  },
+  delay: 180,
+})
+function closeModal() {
+  formMemory.flush()
+  modal.value = ''
+}
+function openTaskModal() {
+  formMemory.flush()
+  formKind = 'task'
+  formMemory.load(taskFormKey(), () => { draft.value = {name:'', description:''} })
+  modal.value = 'task'
+}
 const copiedPath = ref('')
 let copiedTimer: any
 async function copyPath(path: string) {
@@ -76,13 +119,21 @@ function down(name:string) { return folder.value ? folder.value + '/' + name : n
 function linked(p:any) { return cloud.value ? !!p.repo_url : !!p.path }
 function linkLabel(p:any) { return cloud.value ? (p.repo_url ? (p.repo_branch || 'main') : '未关联') : (p.path ? '已关联' : '未关联') }
 function editProject(isNew=false) {
-  draft.value = isNew
+  formMemory.flush()
+  formKind = 'project'
+  formNew = isNew
+  formTarget = isNew ? '' : (project.value?.id || '')
+  const fallback = isNew
     ? {name:'', id:'', path:'', repo_url:'', repo_branch:'main', description:'', docs:[]}
     : {...project.value, repo_url:(project.value?.repo_url || '').replace(/\.git$/, ''), repo_branch:project.value?.repo_branch || 'main'}
+  formMemory.load(projectFormKey(isNew, formTarget), () => { draft.value = fallback })
   modal.value = 'project'
 }
 function editDoc(item?:any) {
-  doc.value = item ? {...item} : {title:'',text:''}
+  formMemory.flush()
+  formKind = 'doc'
+  formTarget = item?.id || ''
+  formMemory.load(docFormKey(formTarget), () => { doc.value = item ? {...item} : {title:'', text:''} })
   modal.value = 'doc'
 }
 async function saveProject() {
@@ -129,6 +180,12 @@ async function saveProject() {
       list.splice(existing, 1)
     } else list[existing] = item
     await f.save({projects:list})
+    if (action === 'project' || action === 'doc') formMemory.clear()
+    if (action === 'remove-doc' && activeDoc.value?.id) formMemory.clear(docFormKey(activeDoc.value.id))
+    if (action === 'remove-project' && project.value?.id) {
+      formMemory.clear(projectFormKey(false, project.value.id))
+      formMemory.clear('projects:task:' + project.value.id)
+    }
     modal.value = ''
     if (action === 'project') {
       if (id.value === item.id) await restoreView()
@@ -269,6 +326,7 @@ async function addTask() {
   if (!draft.value.name.trim() || !draft.value.description.trim()) return f.toast('请填写任务名称和要求','error')
   try {
     const key = await f.addTask({title:draft.value.name.trim(), brief:draft.value.description.trim(), skills:['工程实践'], project:id.value, minutes:90})
+    formMemory.clear()
     modal.value=''
     f.go('workbench', key)
   } catch(e:any) { f.toast(e.message,'error') }
@@ -428,7 +486,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
               <div class="row">
                 <button class="btn sm" @click="attach(activeDoc.title,activeDoc.text)"><Bot :size="15"/>请教导师</button>
                 <button class="icon-btn" title="编辑资料" @click="editDoc(activeDoc)"><Pencil :size="15"/></button>
-                <button class="icon-btn" title="删除资料" @click="modal='remove-doc'"><Trash2 :size="15"/></button>
+                <button class="icon-btn" title="删除资料" @click="formMemory.flush();modal='remove-doc'"><Trash2 :size="15"/></button>
               </div>
             </div>
             <article class="prose md" v-html="markdown(activeDoc.text)"></article>
@@ -437,7 +495,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         <div v-else class="placeholder stack"><ScrollText :size="32"/><h3>整理项目资料</h3><p class="small muted">保存启动流程、架构图说明或接口约定，供后续训练使用。</p></div>
       </template>
       <template v-else>
-        <div class="row between"><span class="small muted">已完成 {{tasks.filter(t=>done(t.id)).length}} / {{tasks.length}}</span><button class="btn sm" @click="draft={name:'',description:''};modal='task'"><Plus :size="15"/>新增训练</button></div>
+        <div class="row between"><span class="small muted">已完成 {{tasks.filter(t=>done(t.id)).length}} / {{tasks.length}}</span><button class="btn sm" @click="openTaskModal"><Plus :size="15"/>新增训练</button></div>
         <button class="row between item" v-for="t in tasks" :key="t.id" @click="f.go('workbench', t.id)">
           <span class="row"><span class="mono muted small">{{t.id}}</span>{{t.title}}</span>
           <Check v-if="done(t.id)" :size="16" style="color:var(--green)"/><ExternalLink v-else :size="14" class="muted"/>
@@ -445,11 +503,11 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         <div class="empty" v-if="!tasks.length">还没有关联训练，添加一个真实需求开始实践。</div>
       </template>
     </section>
-    <div class="overlay" v-if="modal" @click.self="modal=''">
+    <div class="overlay" v-if="modal" @click.self="closeModal">
       <form class="modal stack" @submit.prevent="modal==='test'?runTest():modal==='task'?addTask():saveProject()">
         <div class="row between">
           <h2>{{({project:draft.id?'项目设置':'新建项目', test:'确认运行本地测试', doc:doc.id?'编辑资料':'新增资料', 'remove-doc':'删除资料', 'remove-project':'移除项目',task:'新增训练'})[modal]}}</h2>
-          <button type="button" class="icon-btn" aria-label="关闭" @click="modal=''"><X :size="18"/></button>
+          <button type="button" class="icon-btn" aria-label="关闭" @click="closeModal"><X :size="18"/></button>
         </div>
         <template v-if="modal==='project' || modal==='task'">
           <label class="field">{{modal==='task'?'任务标题':'项目名称'}}<input v-model="draft.name" maxlength="64" required /></label>
@@ -457,7 +515,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
           <label class="field" v-if="modal==='project' && cloud">GitHub 仓库地址（公开仓库）<input v-model="draft.repo_url" placeholder="https://github.com/xiaohei52056/EasyExam" maxlength="500"/><span class="muted small">保存时云端会从 GitHub 拉取代码，之后可用「同步最新代码」手动刷新；留空即解除关联。目前仅支持公开仓库。</span></label>
           <label class="field" v-if="modal==='project' && cloud">分支<input v-model="draft.repo_branch" placeholder="main" maxlength="100"/></label>
           <label class="field" v-if="modal==='project' && !cloud">本地目录（选填）<input v-model="draft.path" placeholder="D:\projects\my-app" maxlength="1000"/><span class="muted small">粘贴本机工程的绝对路径，留空即解除关联。不会自动运行程序或发送代码。</span></label>
-          <button v-if="modal==='project' && draft.id && !meta[draft.id] && !tasks.length" type="button" class="btn sm danger" style="align-self:flex-start" @click="modal='remove-project'">移除项目</button>
+          <button v-if="modal==='project' && draft.id && !meta[draft.id] && !tasks.length" type="button" class="btn sm danger" style="align-self:flex-start" @click="formMemory.flush();modal='remove-project'">移除项目</button>
         </template>
         <template v-else-if="modal==='test'">
           <div class="mono small console">{{folder||rootLabel}} &gt; {{tree.commands[pendingTest]}}</div>
@@ -470,7 +528,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         </template>
         <p v-else>{{modal==='remove-doc'?'确定删除这份资料？':'移除后会同时删除在 DevForge 中保存的项目资料，不会删除本地工程。'}}</p>
         <div class="row" style="justify-content:flex-end">
-          <button type="button" class="btn" @click="modal=''">取消</button>
+          <button type="button" class="btn" @click="closeModal">取消</button>
           <button type="submit" class="btn" :class="modal.startsWith('remove')?'danger':'primary'" :disabled="saving">{{modal==='test'?'信任并运行':modal.startsWith('remove')?'确认删除':(modal==='project' && cloud ? '保存并拉取' : '保存')}}</button>
         </div>
       </form>
