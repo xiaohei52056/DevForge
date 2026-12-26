@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T19:56:31",
+  "generated_at": "2026-12-26T20:08:13",
   "base_url": "http://134.175.132.41/DevForge/",
   "auth_enabled": true,
   "passed": 27,
@@ -30,8 +30,8 @@
         "count": 2,
         "bad": [],
         "types": {
-          "css": "text/css",
-          "js": "text/javascript"
+          "js": "text/javascript",
+          "css": "text/css"
         }
       }
     },
@@ -39,7 +39,7 @@
       "name": "lazy_chunks",
       "ok": true,
       "detail": {
-        "checked": 46,
+        "checked": 47,
         "bad": []
       }
     },
@@ -229,7 +229,7 @@
       "ok": true,
       "detail": {
         "status": 200,
-        "seconds": 0.03,
+        "seconds": 0.04,
         "reply": "{'text': 'OK'}"
       }
     },

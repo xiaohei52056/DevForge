@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
-import { ArrowLeft, ArrowRight, Bot, Boxes, Braces, BriefcaseBusiness, Check, ChevronRight, ClipboardList, ExternalLink, FileCode2,
+import { ArrowLeft, ArrowRight, Bot, Boxes, Braces, BriefcaseBusiness, Check, ChevronRight, ClipboardList, Copy, ExternalLink, FileCode2,
   FileText, Folder, FolderGit2, GitBranch, GraduationCap, Leaf, Library, Link2, LoaderCircle, Pencil, Play, Plus, RefreshCw,
   ScrollText, Terminal, Trash2, X } from 'lucide-vue-next'
 import { api, markdown, uid, useForge } from '../store'
@@ -27,6 +27,34 @@ const file = ref(''), source = ref<any>({}), selected = ref(''), part = ref(0), 
 const git = ref<any>(), gitTab = ref('status')
 const modal = ref(''), busy = ref(false), error = ref(''), loading = ref(false), saving = ref(false), pendingTest = ref('')
 const draft = ref<any>({}), doc = ref<any>({}), docId = ref('')
+const copiedPath = ref('')
+let copiedTimer: any
+async function copyPath(path: string) {
+  const text = path || rootLabel.value
+  let ok = false
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); ok = true }
+  } catch {}
+  if (!ok) {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'
+    document.body.appendChild(ta)
+    ta.select()
+    ta.setSelectionRange(0, text.length)
+    try { ok = document.execCommand('copy') } catch {}
+    ta.remove()
+  }
+  if (ok) {
+    copiedPath.value = text
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => { if (copiedPath.value === text) copiedPath.value = '' }, 1600)
+    f.toast('已复制路径：' + text, 'success')
+  } else {
+    f.toast('复制失败，请手动选择路径文字复制', 'error')
+  }
+}
 const cloud = computed(() => !!s.cloud?.enabled)
 const hasSource = computed(() => cloud.value ? !!project.value?.repo_url : !!project.value?.path)
 const displayRepo = computed(() => {
@@ -298,21 +326,29 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
               <ChevronRight :size="13"/><button class="path-link" @click="inspect('tree',folder.split('/').slice(0,idx+1).join('/'))">{{name}}</button>
             </template>
             <button class="icon-btn" title="刷新目录" @click="inspect('tree',folder)"><component :is="loading ? LoaderCircle : RefreshCw" :size="15"/></button>
+            <button class="icon-btn" :title="'复制当前路径：' + (folder || rootLabel)" :aria-label="'复制当前路径：' + (folder || rootLabel)" @click="copyPath(folder || rootLabel)"><component :is="copiedPath === (folder || rootLabel) ? Check : Copy" :size="14"/></button>
           </div>
           <button v-for="key in commands" class="btn sm" :key="key" :disabled="busy" @click="trust(key)"><Play :size="13"/>运行 {{tree.commands[key]}}</button>
         </div>
         <div class="browser">
           <aside class="files">
-            <button v-if="folder" class="entry" @click="inspect('tree',folder.split('/').slice(0,-1).join('/'))"><ArrowLeft :size="14"/>上一级</button>
-            <button v-for="entry in tree.items" :title="entry.name" :class="['entry',{selected:file===down(entry.name)}]" :key="entry.name" @click="inspect(entry.folder?'tree':'file',down(entry.name))">
-              <component :is="entry.folder ? Folder : FileCode2" :size="16" :style="{color:entry.folder?'var(--blue)':'var(--muted)'}"/>
-              <span class="ellipsis">{{entry.name}}</span>
-            </button>
+            <button v-if="folder" class="entry entry-btn" @click="inspect('tree',folder.split('/').slice(0,-1).join('/'))"><ArrowLeft :size="14"/>上一级</button>
+            <div v-for="entry in tree.items" :key="entry.name" :class="['entry',{selected:file===down(entry.name)}]" :title="down(entry.name)">
+              <button class="entry-open" @click="inspect(entry.folder?'tree':'file',down(entry.name))">
+                <component :is="entry.folder ? Folder : FileCode2" :size="16" :style="{color:entry.folder?'var(--blue)':'var(--muted)'}"/>
+                <span class="ellipsis entry-name">{{entry.name}}</span>
+              </button>
+              <button class="icon-btn entry-copy" :title="'复制路径：' + down(entry.name)" :aria-label="'复制路径：' + down(entry.name)" @click.stop="copyPath(down(entry.name))"><component :is="copiedPath === down(entry.name) ? Check : Copy" :size="13"/></button>
+            </div>
             <div class="empty small" v-if="!tree.items.length">{{loading?'正在读取…':'没有可查看的文件'}}</div>
           </aside>
           <div class="source stack" v-if="file">
             <div class="row between wrap pad">
-              <div class="row grow"><span class="mono small ellipsis" :title="file">{{file.split('/').pop()}}</span><span class="tag amber" v-if="source.redacted">已脱敏</span></div>
+              <div class="row grow">
+                <span class="mono small ellipsis file-name" :title="file">{{file.split('/').pop()}}</span>
+                <button class="icon-btn" :title="'复制文件路径：' + file" :aria-label="'复制文件路径：' + file" @click="copyPath(file)"><component :is="copiedPath === file ? Check : Copy" :size="13"/></button>
+                <span class="tag amber" v-if="source.redacted">已脱敏</span>
+              </div>
               <div class="row wrap">
                 <button v-if="file.endsWith('.md')" class="btn sm" @click="preview=!preview;selected=''">{{preview?'源码':'预览'}}</button>
                 <button class="btn sm" @click="attach(file,selected||source.text)"><Bot :size="14"/>请导师审查</button>
@@ -461,17 +497,22 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
 .connected { background:var(--green) }
 .tagline { line-height:1.6; overflow-wrap:anywhere }
 .tabrow { display:flex;gap:24px;border-bottom:1px solid var(--line); overflow-x:auto }
-.tabrow button,.path-link,.entry { border:none; background:none; color:var(--muted); cursor:pointer }
+.tabrow button,.path-link,.entry-btn,.entry-open { border:none; background:none; color:var(--muted); cursor:pointer }
 .tabrow button { white-space:nowrap; padding:10px 1px 14px; border-bottom:2px solid transparent; gap:7px }
 .tabrow button.active { color:var(--accent); border-color:var(--accent) }
-.path-link { padding:2px 0; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.path-link { padding:2px 0; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; user-select:text; -webkit-user-select:text }
 .path-link:hover,.tabrow button:hover,.entry.selected { color:var(--accent) }
 .placeholder { align-items:center; justify-content:center; text-align:center; padding:36px 18px; min-height:210px; gap:12px }
 .placeholder .btn { margin-top:8px }
 .browser { display:grid; grid-template-columns: 238px minmax(0,1fr); border:1px solid var(--line); border-radius:12px;overflow:hidden; min-height:300px }
 .files { overflow:auto; max-height:584px; padding:8px; border-right:1px solid var(--line); background:color-mix(in srgb,var(--bg) 50%,var(--panel)) }
-.entry { display:flex; align-items:center; gap:9px; width:100%; text-align:left; color:var(--text);font-size:13px; border-radius:7px; padding:10px; line-height:1.5 }
-.entry.selected { background:color-mix(in srgb,var(--accent) 12%,transparent) }
+.entry { display:flex; align-items:center; gap:2px; width:100%; color:var(--text); font-size:13px; border-radius:7px; line-height:1.5 }
+.entry-btn { padding:10px; text-align:left }
+.entry-open { display:flex; align-items:center; gap:9px; flex:1; min-width:0; padding:10px 0 10px 10px; text-align:left; color:inherit; font-size:13px; line-height:1.5; user-select:text; -webkit-user-select:text }
+.entry-copy { flex:none; width:26px; height:26px; margin-right:2px; opacity:.55; padding:0 }
+.entry:hover .entry-copy,.entry-copy:focus-visible { opacity:1 }
+.entry-name,.file-name { user-select:text; -webkit-user-select:text }
+.entry.selected { background:color-mix(in srgb,var(--accent) 12%,transparent); color:var(--accent) }
 .entry svg { flex:none }
 .pad { padding:14px 15px }
 .bottom { padding-top:0 }

@@ -36,6 +36,8 @@
 
 项目中心会记住上次选择的项目、标签页（工程文件 / Git 审查等）、打开的目录、文件和分页，以及当前文档的预览/源码状态。切换到其他页面再回来或刷新浏览器后会自动恢复，不需要重新逐级点开；地址会同步为 `#projects/<项目ID>`。记忆保存在当前浏览器 `localStorage`（`devforge:projects:last` 与 `devforge:projects:view:<项目ID>`），换浏览器或清除站点数据后从第一个项目重新开始。
 
+工程文件页的目录面包屑、文件列表项与源码标题旁都有复制按钮：面包屑复制当前目录路径（如 `easyexam-web`），文件项复制完整相对路径（如 `easyexam-web/vite.config.js`），源码标题复制当前打开文件路径；路径文字也可以直接拖选复制。复制成功后按钮短暂变为对勾并弹出「已复制路径：…」提示；公网 HTTP 环境不支持 `navigator.clipboard` 时会自动降级为隐藏文本框 + `execCommand('copy')`。
+
 ### 登录鉴权
 
 - 系统支持单账号登录。后端从环境变量或本地/服务器 `.env` 读取 `DEVFORGE_USERNAME`、`DEVFORGE_PASSWORD`、`DEVFORGE_SECRET`；同时配置了账号和密码时启用登录，未配置时保持原有的本机免登录行为（离线单元测试即走此模式）。
