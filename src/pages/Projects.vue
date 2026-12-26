@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Bot, Boxes, Braces, BriefcaseBusiness, Check, ChevronRight, ClipboardList, ExternalLink, FileCode2,
   FileText, Folder, FolderGit2, GitBranch, GraduationCap, Leaf, Library, Link2, LoaderCircle, Pencil, Play, Plus, RefreshCw,
   ScrollText, Terminal, Trash2, X } from 'lucide-vue-next'
-import { api, markdown, uid, useForge } from '../store'
+import { api, bridgeApi, markdown, uid, useForge } from '../store'
 
 const SourcePane = defineAsyncComponent(() => import('../components/SourcePane.vue'))
 const f = useForge(), s = f.s
@@ -24,6 +24,8 @@ const file = ref(''), source = ref<any>({}), selected = ref(''), part = ref(0), 
 const git = ref<any>(), gitTab = ref('status')
 const modal = ref(''), busy = ref(false), error = ref(''), loading = ref(false), saving = ref(false), pendingTest = ref('')
 const draft = ref<any>({}), doc = ref<any>({}), docId = ref('')
+const useBridge = computed(() => !!s.bridge?.enabled)
+const bridgeState = ref<'checking'|'online'|'offline'>('checking')
 const activeDoc = computed(() => project.value?.docs?.find((d:any) => d.id === docId.value) || project.value?.docs?.[0])
 const currentDocs = computed(() => project.value?.docs || [])
 const commands = computed<string[]>(() => Object.keys(tree.value.commands))
@@ -36,6 +38,7 @@ function down(name:string) { return folder.value ? folder.value + '/' + name : n
 function editProject(isNew=false) {
   draft.value = isNew ? {name:'', id:'', path:'', description:'', docs:[]} : {...project.value}
   modal.value = 'project'
+  if (useBridge.value) void pingBridge()
 }
 function editDoc(item?:any) {
   doc.value = item ? {...item} : {title:'',text:''}
@@ -51,8 +54,12 @@ async function saveProject() {
     if (action === 'project') {
       item = {...draft.value, name:draft.value.name.trim(), id:draft.value.id || uid()}
       if (!item.name) throw new Error('请填写项目名称')
-      if (item.path.trim()) item.path = (await api('/api/projects/check', {path:item.path})).path
-      else item.path = ''
+      if (item.path.trim()) {
+        item.path = useBridge.value
+          ? (await bridgeApi(s, '/check', {path:item.path.trim()}, 8000)).path
+          : (await api('/api/projects/check', {path:item.path})).path
+        if (useBridge.value) bridgeState.value = 'online'
+      } else item.path = ''
     } else if (action === 'doc') {
       const d = {...doc.value, id:doc.value.id || uid(), title:doc.value.title.trim(), text:doc.value.text.trim()}
       if (!d.title || !d.text) throw new Error('请填写资料标题和内容')
@@ -82,7 +89,15 @@ async function inspect(kind:'tree'|'file'|'git', path='', piece=0) {
   error.value = ''
   loading.value = true
   try {
-    const value = await api(repo.value + '/' + kind + '?path=' + encodeURIComponent(path) + '&part=' + piece)
+    let value:any
+    if (useBridge.value) {
+      if (!project.value?.path) throw new Error('尚未关联本地工程')
+      const q = new URLSearchParams({root:project.value.path, path, part:String(piece)})
+      value = await bridgeApi(s, kind === 'git' ? '/git?' + q.toString() : '/' + kind + '?' + q.toString(), undefined, 20000)
+      bridgeState.value = 'online'
+    } else {
+      value = await api(repo.value + '/' + kind + '?path=' + encodeURIComponent(path) + '&part=' + piece)
+    }
     if (seq !== token) return
     if (kind === 'tree') {
       tree.value = value
@@ -109,10 +124,25 @@ function reset() {
   if (project.value?.path) void inspect('tree')
 }
 watch(id, reset)
-onMounted(reset)
+onMounted(() => { reset(); if (useBridge.value) void pingBridge() })
+async function pingBridge() {
+  if (!useBridge.value) return
+  const was = bridgeState.value
+  try {
+    await bridgeApi(s, '/health', undefined, 2500)
+    bridgeState.value = 'online'
+    if (was === 'offline' && project.value?.path) {
+      if (tab.value === 'git' && !git.value) void inspect('git')
+      else if (tab.value === 'files' && !tree.value.items.length) void inspect('tree')
+    }
+  } catch {
+    bridgeState.value = 'offline'
+  }
+}
 function changeTab(key:string) {
   tab.value = key
   error.value = ''
+  if (useBridge.value && bridgeState.value === 'offline') void pingBridge()
   if (key === 'git' && project.value?.path && !git.value) void inspect('git')
 }
 function trust(key:string) {
@@ -126,7 +156,15 @@ async function runTest() {
   busy.value = true
   tab.value = 'tests'
   try {
-    const result = await api(repo.value + '/run', params)
+    let result:any
+    if (useBridge.value) {
+      if (!project.value?.path) throw new Error('尚未关联本地工程')
+      result = await bridgeApi(s, '/run', {root:project.value.path, ...params, project:pid}, 140000)
+      result = await api(repo.value + '/runs', result)
+      bridgeState.value = 'online'
+    } else {
+      result = await api(repo.value + '/run', params)
+    }
     await f.refresh()
     if (pid === id.value) currentRun.value = result.id
     f.toast(result.ok ? '进程与测试计数均通过' : '测试未通过，请查看输出',result.ok ? 'success' : 'error')
@@ -177,6 +215,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         <div class="row grow">
           <h2>{{project.name}}</h2>
           <span class="mono small muted ellipsis" :title="project.path">{{project.path || '尚未关联本地工程'}}</span>
+          <span v-if="useBridge && project.path" class="tag" :class="bridgeState==='online'?'green':bridgeState==='offline'?'red':'amber'">本机桥接{{bridgeState==='online'?'已连接':bridgeState==='offline'?'未启动':'检测中'}}</span>
         </div>
         <button class="btn sm" @click="editProject()"><component :is="project.path ? Pencil : Link2" :size="14"/>{{project.path?'项目设置':'关联本地工程'}}</button>
       </div>
@@ -321,7 +360,11 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         <template v-if="modal==='project' || modal==='task'">
           <label class="field">{{modal==='task'?'任务标题':'项目名称'}}<input v-model="draft.name" maxlength="64" required /></label>
           <label class="field">{{modal==='task'?'训练要求':'项目简介'}}<textarea v-model="draft.description" rows="3" :maxlength="modal==='task'?1500:150" :required="modal==='task'"></textarea></label>
-          <label class="field" v-if="modal==='project'">本地目录（选填）<input v-model="draft.path" placeholder="D:\projects\my-app" maxlength="1000"/><span class="muted small">粘贴本机工程的绝对路径，留空即解除关联。不会自动运行程序或发送代码。</span></label>
+          <label class="field" v-if="modal==='project'">本地目录（选填）<input v-model="draft.path" placeholder="D:\projects\my-app" maxlength="1000"/><span class="muted small" v-if="useBridge">公网版通过你电脑上的本机桥接读取目录：请先双击 DevForge 目录里的「启动本机桥接.bat」并保持窗口打开；仅运行桥接的这台电脑的浏览器可用。</span><span class="muted small" v-else>粘贴本机工程的绝对路径，留空即解除关联。不会自动运行程序或发送代码。</span></label>
+          <div class="row small" v-if="modal==='project' && useBridge" style="gap:8px">
+            <span class="tag" :class="bridgeState==='online'?'green':bridgeState==='offline'?'red':'amber'">本机桥接{{bridgeState==='online'?'已连接':bridgeState==='offline'?'未启动':'检测中'}}</span>
+            <button type="button" class="btn sm" @click="pingBridge">重新检测</button>
+          </div>
           <button v-if="modal==='project' && draft.id && !meta[draft.id] && !tasks.length" type="button" class="btn sm danger" style="align-self:flex-start" @click="modal='remove-project'">移除项目</button>
         </template>
         <template v-else-if="modal==='test'">

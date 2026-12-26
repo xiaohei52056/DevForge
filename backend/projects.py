@@ -75,9 +75,11 @@ def linked(path: Path):
 
 
 def project_root(value: str):
-    raw = value.strip()
+    raw = value.strip().strip('"').strip("'").strip()
     path = Path(raw)
     if not path.is_absolute() or raw.startswith(("\\", "//")) or ".." in path.parts or len(path.parts) < 2:
+        if os.name != "nt" and re.match(r"^[A-Za-z]:[\\/]", raw):
+            raise HTTPException(400, "公网版无法直接读取本机磁盘，请先在本机启动「启动本机桥接.bat」后重新保存")
         raise HTTPException(400, "请输入本机工程的绝对路径，不能使用磁盘根目录或网络路径")
     try:
         if any(not visible(v) for v in path.parts[1:]) or any(linked(p) for p in [*reversed(path.parents), path]):
@@ -152,16 +154,13 @@ def check_folder(data: Folder):
     return {"path": str(root)}
 
 
-@router.get("/{pid}/tree")
-def tree(pid: str, path: str = ""):
-    root = resolve_project(pid)
+def tree_info(root: Path, path: str = ""):
     folder = contained(root, path, True)
     return {"items": entries(folder), "commands": commands(folder), "git": (root / ".git").is_dir()}
 
 
-@router.get("/{pid}/file")
-def read_file(pid: str, path: str, part: int = 0):
-    file = contained(resolve_project(pid), path)
+def read_source(root: Path, path: str, part: int = 0):
+    file = contained(root, path)
     try:
         raw = file.read_bytes()
         if b"\x00" in raw:
@@ -178,6 +177,16 @@ def read_file(pid: str, path: str, part: int = 0):
     if not 0 <= part < total:
         raise HTTPException(400, "请求的文本分段不存在")
     return {"text": sanitized[part * length:(part+1) * length], "parts": total, "redacted": sanitized != text}
+
+
+@router.get("/{pid}/tree")
+def tree(pid: str, path: str = ""):
+    return tree_info(resolve_project(pid), path)
+
+
+@router.get("/{pid}/file")
+def read_file(pid: str, path: str, part: int = 0):
+    return read_source(resolve_project(pid), path, part)
 
 
 def restricted_env():
@@ -233,8 +242,20 @@ def exec_bounded(args: list[str], root: Path, timeout: int, limit=60000):
     return proc.returncode, re.sub(r"\x1b\[[\d;]*m", "", text)
 
 
+def git_executable():
+    candidates = [os.getenv("DEVFORGE_GIT", "").strip(), shutil.which("git") or ""]
+    if os.name == "nt":
+        candidates += [
+            r"D:\Git\cmd\git.exe",
+            r"C:\Program Files\Git\cmd\git.exe",
+            r"C:\Program Files (x86)\Git\cmd\git.exe",
+            str(Path(os.getenv("LOCALAPPDATA", "")) / "Programs" / "Git" / "cmd" / "git.exe"),
+        ]
+    return next((item for item in candidates if item and Path(item).is_file()), "")
+
+
 def git_command(root: Path, *args):
-    executable = shutil.which("git")
+    executable = git_executable()
     git = root / ".git"
     if not executable or not git.is_dir() or linked(git):
         raise HTTPException(400, "未找到 Git 或该目录不是普通 Git 仓库根目录")
@@ -255,9 +276,7 @@ def git_command(root: Path, *args):
                          "-c", "core.quotePath=false", "-c", "log.showSignature=false", *args], root, 8, 110000)
 
 
-@router.get("/{pid}/git")
-def git_preview(pid: str):
-    root = resolve_project(pid)
+def git_info(root: Path):
     code, status = git_command(root, "status", "--porcelain=v1", "--branch", "--no-renames", "--ignore-submodules=all")
     if code:
         raise HTTPException(400, "Git 状态不可用，检查仓库权限、所有者或输出大小")
@@ -281,6 +300,11 @@ def git_preview(pid: str):
         if code:
             diff = "无法显示差异，可能尚无初始提交或输出过大。"
     return {"status": redact("\n".join([*lines[:1], *changes[:100]])), "log": redact(logs), "diff": redact(diff)}
+
+
+@router.get("/{pid}/git")
+def git_preview(pid: str):
+    return git_info(resolve_project(pid))
 
 
 def commands(folder: Path):
@@ -374,11 +398,7 @@ def test_outcome(key: str, code: int, output: str):
     return bool(re.search(r"[1-9]\d* (?:pass(?:ed|ing)|tests? (?:passed|successful))|pass [1-9]", output, re.I))
 
 
-@router.post("/{pid}/run")
-def run_project(pid: str, data: RunRequest):
-    if not data.trust:
-        raise HTTPException(400, "仅能对本人信任的工程手动执行测试")
-    root = resolve_project(pid)
+def execute_tests(root: Path, data: "RunRequest", project_id: str = ""):
     folder = contained(root, data.path, True)
     label = commands(folder).get(data.key)
     if not label:
@@ -387,31 +407,61 @@ def run_project(pid: str, data: RunRequest):
     executable = sys.executable if data.key == "python" else shutil.which(args[0])
     if not executable:
         raise HTTPException(400, "未安装对应的运行环境")
+    start = time.monotonic()
+    with TemporaryDirectory(prefix="devforge-test-", ignore_cleanup_errors=True) as temp:
+        snapshot = Path(temp)
+        sha = make_snapshot(folder, snapshot)
+        if data.key in ("npm", "node") and (folder / "node_modules").is_dir() and not linked(folder / "node_modules"):
+            # Resolve local packages without running npm install or writing into the original module.
+            copy_modules(folder / "node_modules", snapshot / "node_modules")
+        code, output = exec_bounded([executable, *args[1:]], snapshot, 120, 1_000_000)
+    ok = test_outcome(data.key, code, output)
+    if not code and not ok:
+        output += "\n进程正常退出，但未找到有效的通过计数，不作为通过凭据。"
+    return {
+        "id": uuid4().hex, "project": project_id, "created": datetime.now().isoformat(timespec="seconds"),
+        "ok": ok, "command": label, "path": data.path, "code": code, "sha": sha,
+        "durationMs": round(1000 * (time.monotonic() - start)), "output": redact(output)[-18000:],
+    }
+
+
+@router.post("/{pid}/run")
+def run_project(pid: str, data: RunRequest):
+    if not data.trust:
+        raise HTTPException(400, "仅能对本人信任的工程手动执行测试")
+    root = resolve_project(pid)
     if not TEST_LOCK.acquire(blocking=False):
         raise HTTPException(409, "已有任务在执行，请稍后再试")
     try:
-        start = time.monotonic()
-        with TemporaryDirectory(prefix="devforge-test-", ignore_cleanup_errors=True) as temp:
-            snapshot = Path(temp)
-            sha = make_snapshot(folder, snapshot)
-            if data.key in ("npm", "node") and (folder / "node_modules").is_dir() and not linked(folder / "node_modules"):
-                # Resolve local packages without running npm install or writing into the original module.
-                copy_modules(folder / "node_modules", snapshot / "node_modules")
-            code, output = exec_bounded([executable, *args[1:]], snapshot, 120, 1_000_000)
-        ok = test_outcome(data.key, code, output)
-        if not code and not ok:
-            output += "\n进程正常退出，但未找到有效的通过计数，不作为通过凭据。"
-        run = {
-            "id": uuid4().hex, "project": pid, "created": datetime.now().isoformat(timespec="seconds"),
-            "ok": ok, "command": label, "path": data.path, "code": code, "sha": sha,
-            "durationMs": round(1000 * (time.monotonic() - start)), "output": redact(output)[-18000:],
-        }
+        run = execute_tests(root, data, pid)
         update("runs", lambda runs: [run, *runs][:100])
         return run
     except OSError:
         raise HTTPException(400, "无法准备测试快照，请检查权限、文件锁定和剩余空间")
     finally:
         TEST_LOCK.release()
+
+
+class RunRecord(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    created: str = Field(max_length=40)
+    ok: bool
+    command: str = Field(max_length=200)
+    path: str = Field("", max_length=500)
+    code: int = Field(ge=-1000, le=1000)
+    sha: str = Field("", max_length=64)
+    durationMs: int = Field(ge=0, le=10_000_000)
+    output: str = Field("", max_length=40000)
+
+
+@router.post("/{pid}/runs")
+def record_run(pid: str, data: RunRecord):
+    """Persist a test run executed by the local bridge on cloud deployments."""
+    if not any(p.get("id") == pid for p in get("projects")):
+        raise HTTPException(404, "项目不存在")
+    run = {**data.model_dump(), "project": pid, "output": redact(data.output)[-18000:]}
+    update("runs", lambda runs: [run, *[r for r in runs if r.get("id") != run["id"]]][:100])
+    return run
 
 
 class LabRequest(BaseModel):

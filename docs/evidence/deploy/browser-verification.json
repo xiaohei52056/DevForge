@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-26T07:27:50.493Z",
+  "started_at": "2026-12-26T07:44:28.307Z",
   "url": "http://134.175.132.41/DevForge/",
   "auth_flow": {
     "login_visible": true,
@@ -133,7 +133,7 @@
       },
       {
         "phase": "logout",
-        "url": "/DevForge/assets/index-BnpvB6Bm.js",
+        "url": "/DevForge/assets/index-BndmDJgk.js",
         "status": 304
       }
     ]

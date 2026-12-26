@@ -1,0 +1,135 @@
+{
+  "started_at": "2026-12-26T07:43:55.940Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "checks": {
+    "project_path": "D:\\vibe coding\\EasyExam",
+    "bridge_badge": "本机桥接已连接",
+    "tabs": [
+      "工程文件",
+      "Git 审查",
+      "测试记录",
+      "项目资料",
+      "关联任务"
+    ],
+    "tree_entries": [
+      "deploy",
+      "docs",
+      "EasyExam-demo",
+      "easyexam-miniprogram",
+      "easyexam-server",
+      "easyexam-web",
+      "scripts",
+      "README.md"
+    ],
+    "error_banner": "",
+    "blocked_hidden": true,
+    "tree_has_expected": true,
+    "bridge_badge_online": true,
+    "readme_preview": {
+      "visible": true,
+      "chars": 6444,
+      "has_title": true
+    },
+    "server_folder": {
+      "entries": [
+        "上一级",
+        "src",
+        "pom.xml"
+      ],
+      "commands": [
+        "运行 mvn -B test"
+      ],
+      "breadcrumbs": [
+        "考易通",
+        "easyexam-server"
+      ]
+    },
+    "git_status": "## feature/teacher-workbench\n",
+    "git_log": "924b39a  2026-12-23  refactor(miniprogram): 合并首页、考试与学习中心职责并消除重复入口\nacd6a6d  2026-12-17  feat(miniprogram): 完善学生端提醒、历史分页与可见文案\n2e48238  2026-12-17  fix(teacher): 清理题库表单与详情中的开发说明文案\n905e45e  2026-12-17  feat(teacher): 支持标准答案更正重算、人工阅卷导航过滤及考试复制与安全删除\nf55bdf5  2026-12-17  feat(subject): 停用课程禁止新建修改题目试卷并限制发布草稿",
+    "modal_input": "D:\\vibe coding\\EasyExam",
+    "modal_bridge_text": true,
+    "save_toast_success": true,
+    "modal_closed": true,
+    "path_after_save": "D:\\vibe coding\\EasyExam",
+    "cloud_calls": [
+      {
+        "path": "/DevForge/api/auth/session",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/auth/login",
+        "status": 200,
+        "method": "POST"
+      },
+      {
+        "path": "/DevForge/api/state",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/state",
+        "status": 200,
+        "method": "POST"
+      }
+    ],
+    "bridge_calls": [
+      {
+        "path": "/health",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/tree?root=D%3A%5Cvibe+coding%5CEasyExam&path=&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/file?root=D%3A%5Cvibe+coding%5CEasyExam&path=README.md&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/tree?root=D%3A%5Cvibe+coding%5CEasyExam&path=easyexam-server&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/git?root=D%3A%5Cvibe+coding%5CEasyExam&path=&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/tree?root=D%3A%5Cvibe+coding%5CEasyExam&path=&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/file?root=D%3A%5Cvibe+coding%5CEasyExam&path=README.md&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/health",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/check",
+        "status": 200,
+        "method": "POST"
+      },
+      {
+        "path": "/tree?root=D%3A%5Cvibe+coding%5CEasyExam&path=&part=0",
+        "status": 200,
+        "method": "GET"
+      }
+    ]
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "badResponses": [],
+  "ok": true,
+  "finished_at": "2026-12-26T07:44:07.171Z"
+}

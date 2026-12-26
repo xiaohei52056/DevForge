@@ -33,6 +33,21 @@ export function download(name:string,value:string){
 export const base=import.meta.env.BASE_URL
 export const apiUrl=(path:string)=>base+path.replace(/^\//,'')
 export const session=reactive({checked:false,enabled:false,authed:false,user:''})
+export const bridgeBase=(s:any)=>`http://127.0.0.1:${s.bridge?.port||8791}`
+export async function bridgeApi(s:any,path:string,data?:any,timeout=15000):Promise<any>{
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout)
+  let res:Response
+  try{
+    res=await fetch(bridgeBase(s)+path,data===undefined
+      ?{headers:{'X-DevForge-Bridge':'1'},signal:ctrl.signal}
+      :{method:'POST',headers:{'Content-Type':'application/json','X-DevForge-Bridge':'1'},body:JSON.stringify(data),signal:ctrl.signal})
+  }catch(e:any){
+    throw new Error(e?.name==='AbortError'?'本机桥接响应超时，请查看桥接窗口。':'连接不到本机桥接程序，请先在电脑上双击 DevForge 目录里的「启动本机桥接.bat」并保持窗口打开。')
+  }finally{clearTimeout(timer)}
+  const result=await res.json().catch(()=>({detail:'本机桥接响应异常（'+res.status+'）'}))
+  if(!res.ok)throw new Error(result.detail||'本机桥接操作失败。')
+  return result
+}
 export async function api(path:string,data?:any):Promise<any>{
   let res:Response
   try{res=await fetch(apiUrl(path),data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})}

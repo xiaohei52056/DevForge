@@ -104,6 +104,15 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **固定输入框与单一滚动区（同日追加）**：AI 私人导师页占满可视区域并禁用整页外层滚动，只有中间聊天记录区 `.feed` 上下滚动；底部输入框固定在窗口底部，不随聊天记录滚动。`App.vue` 仅在 `f.page==='mentor'` 时给 `main` 加 `mentor` 类（桌面隐藏外层滚动，宽度 ≤800px 时恢复整页滚动）；其他页面的滚动行为不受影响。进入会话时自动定位到最新消息。
 - **验证**：`npm test` 22/22、`npm run build`、公网 27/27、登录浏览器验收通过；`verify_mentor_layout.js` 在 1440×900 下确认欢迎页与对话页正常渲染、6 个底部控件全部位于输入框内、主区域无溢出且无横向滚动、推荐问题点击直接发送并渲染回复、测试会话已删除并恢复原始会话列表；`verify_mentor_stop.js` 复测通过；`verify_mentor_fixed.js` 在 1440×900、1366×650、1280×720 三种窗口下确认整页无外层滚动、聊天区可滚动且打开时定位底部、滚动前后输入框位置完全不变并位于视口内，成长驾驶舱仍可正常滚动且测试长对话已清理。证据：`docs/evidence/deploy/mentor-redesign-verification.json`、`mentor-fixed-composer-verification.json`、`devforge-mentor-redesign-welcome.png`、`devforge-mentor-redesign-chat.png`、`devforge-mentor-fixed-composer.png`。
 
+### 2026-12-26 项目中心：本机桥接（公网版绑定本机工程目录）
+
+- **原因**：原「本地目录」由后端直接读取磁盘。DevForge 迁到腾讯云 Linux 容器后没有 `D:` 盘，Windows 路径 `D:\vibe coding\EasyExam` 无法通过绝对路径校验，也无法读取源码/Git/运行测试。
+- **方案**：新增 `backend/bridge.py` 与根目录 `启动本机桥接.bat`。桥接程序运行在用户自己的 Windows 电脑上，仅监听 `127.0.0.1:8791`；公网页面在 `state.bridge.enabled=true`（服务器 `/opt/devforge/.env` 配置 `DEVFORGE_BRIDGE=1`）时，直接通过本机桥接完成目录校验、工程文件浏览、Git 审查与测试执行，云端只保存项目记录与测试记录（`POST /api/projects/{pid}/runs`）。本地桌面版未配置该开关时保持原有行为不变。
+- **安全边界**：桥接只绑定回环地址；拒绝非本机 Host；仅接受 `http://134.175.132.41` 与本地桌面来源，并通过 `X-DevForge-Bridge: 1` 自定义请求头触发 CORS 预检；复用 `backend/projects.py` 的目录限制、敏感信息脱敏和快照测试逻辑。
+- **使用方法**：在运行浏览器的那台 Windows 电脑上双击 DevForge 根目录的 `启动本机桥接.bat`（保持窗口打开）→ 打开公网项目中心 → 项目设置 → 粘贴本机工程绝对路径（例如 `D:\vibe coding\EasyExam`）→ 保存；项目标题旁显示绿色「本机桥接已连接」。仅在运行桥接的这台电脑的浏览器可用；关闭桥接窗口或换设备会提示未启动。若浏览器询问是否允许访问本地网络/设备，请选择允许。
+- **测试与验收**：Python `pytest -q` 75 passed（新增 `tests/test_bridge.py`，覆盖预检/CORS、目录校验、文件读取与脱敏、路径越界、Git、临时副本运行测试、云端测试记录保存）；前端 `npm test` 22/22、`npm run build` 通过；真实公网页面 + 本机桥接浏览器验收 `project-bridge-verification.json` / 截图 `devforge-project-bridge.png`（考易通目录树、README 预览、`easyexam-server` 识别 `mvn -B test`、Git 提交历史、项目设置保存均通过，控制台/页面/失败请求均为 0）；公网验收 27/27、登录浏览器验收通过。
+- **回滚**：从 `/opt/devforge/.env` 删除 `DEVFORGE_BRIDGE=1` 并 `docker compose up -d --force-recreate app`；后端/前端文件可从 `/opt/devforge/backup/bridge-20261226` 与 `/opt/devforge/backup/web-before-bridge-20261226` 恢复。
+
 ## 6. 常用运维命令（在服务器 root 下执行）
 
 ```bash

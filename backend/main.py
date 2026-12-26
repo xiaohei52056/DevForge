@@ -63,7 +63,9 @@ def health():
 @app.get('/api/state')
 def state():
     return {**db.snapshot(), 'tasks':TASKS,'stages':STAGES,'capstones':CAPSTONES,
-            'configured':bool(ai.key()), 'envKey':bool(os.getenv('DEEPSEEK_API_KEY'))}
+            'configured':bool(ai.key()), 'envKey':bool(os.getenv('DEEPSEEK_API_KEY')),
+            'bridge':{'enabled':os.getenv('DEVFORGE_BRIDGE','').strip() == '1',
+                      'port':int(os.getenv('DEVFORGE_BRIDGE_PORT','8791'))}}
 
 
 def validate(body, allowed):
