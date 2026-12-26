@@ -79,7 +79,7 @@ def project_root(value: str):
     path = Path(raw)
     if not path.is_absolute() or raw.startswith(("\\", "//")) or ".." in path.parts or len(path.parts) < 2:
         if os.name != "nt" and re.match(r"^[A-Za-z]:[\\/]", raw):
-            raise HTTPException(400, "公网版无法直接读取本机磁盘，请先在本机启动「启动本机桥接.bat」后重新保存")
+            raise HTTPException(400, "公网版无法直接读取本机磁盘，请在项目设置中填写公开的 GitHub 仓库地址并同步")
         raise HTTPException(400, "请输入本机工程的绝对路径，不能使用磁盘根目录或网络路径")
     try:
         if any(not visible(v) for v in path.parts[1:]) or any(linked(p) for p in [*reversed(path.parents), path]):

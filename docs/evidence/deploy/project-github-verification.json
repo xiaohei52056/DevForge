@@ -1,0 +1,171 @@
+{
+  "started_at": "2026-12-26T09:43:59.255Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "checks": {
+    "project_repo": "xiaohei52056/EasyExam",
+    "repo_tags": [
+      "GitHub · main",
+      "924b39a"
+    ],
+    "tabs": [
+      "工程文件",
+      "Git 审查",
+      "测试记录",
+      "项目资料",
+      "关联任务"
+    ],
+    "tree_entries": [
+      "deploy",
+      "docs",
+      "easyexam-miniprogram",
+      "easyexam-server",
+      "easyexam-web",
+      "scripts",
+      "README.md"
+    ],
+    "error_banner": "",
+    "tree_has_expected": true,
+    "tree_blocks_sensitive": true,
+    "repo_tag_github": true,
+    "repo_tag_commit": true,
+    "sync_button_exists": true,
+    "readme_preview": {
+      "visible": true,
+      "chars": 6444,
+      "has_title": true
+    },
+    "server_folder": {
+      "entries": [
+        "上一级",
+        "src",
+        "pom.xml"
+      ],
+      "commands": [
+        "运行 mvn -B test"
+      ],
+      "breadcrumbs": [
+        "考易通",
+        "easyexam-server"
+      ]
+    },
+    "git_status": "## main...origin/main\n",
+    "git_log": "924b39a  2026-12-23  refactor(miniprogram): 合并首页、考试与学习中心职责并消除重复入口\nacd6a6d  2026-12-17  feat(miniprogram): 完善学生端提醒、历史分页与可见文案\n2e48238  2026-12-17  fix(teacher): 清理题库表单与详情中的开发说明文案\n905e45e  2026-12-17  feat(teacher): 支持标准答案更正重算、人工阅卷导航过滤及考试复制与安全删除\nf55bdf5  2026-12-17  feat(subject): 停用课程禁止新建修改题目试卷并限制发布草稿考试\n604bc1d  2026-12-17  feat(exam): 支持已关闭考试重新开放\n0de4632  2026-12-17  feat(teacher): 重写教学工作台并补充公网演示数据",
+    "manual_sync": {
+      "response_ok": true,
+      "commit": "924b39a19be2",
+      "durationMs": 1957,
+      "toast_success": true,
+      "button_ready": true,
+      "tree_entries_after": [
+        "deploy",
+        "docs",
+        "easyexam-miniprogram",
+        "easyexam-server",
+        "easyexam-web",
+        "scripts",
+        "README.md"
+      ],
+      "error_banner_after": ""
+    },
+    "modal": {
+      "repo_label": true,
+      "repo_value": "https://github.com/xiaohei52056/EasyExam",
+      "branch_value": "main",
+      "no_bridge_text": true,
+      "submit_text": "保存并拉取"
+    },
+    "save": {
+      "response_ok": true,
+      "toast_success": true,
+      "modal_closed": true,
+      "repo_after": "xiaohei52056/EasyExam",
+      "tags_after": [
+        "GitHub · main",
+        "924b39a"
+      ]
+    },
+    "api_calls": [
+      {
+        "path": "/DevForge/api/auth/session",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/auth/login",
+        "status": 200,
+        "method": "POST"
+      },
+      {
+        "path": "/DevForge/api/state",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/tree?path=&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/file?path=README.md&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/tree?path=easyexam-server&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/git?path=&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/tree?path=&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/file?path=README.md&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/repos/sync",
+        "status": 200,
+        "method": "POST"
+      },
+      {
+        "path": "/DevForge/api/state",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/tree?path=&part=0",
+        "status": 200,
+        "method": "GET"
+      },
+      {
+        "path": "/DevForge/api/repos/sync",
+        "status": 200,
+        "method": "POST"
+      },
+      {
+        "path": "/DevForge/api/state",
+        "status": 200,
+        "method": "POST"
+      },
+      {
+        "path": "/DevForge/api/projects/exam/tree?path=&part=0",
+        "status": 200,
+        "method": "GET"
+      }
+    ]
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "badResponses": [],
+  "ok": true,
+  "finished_at": "2026-12-26T09:44:15.809Z"
+}

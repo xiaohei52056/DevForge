@@ -104,14 +104,18 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **固定输入框与单一滚动区（同日追加）**：AI 私人导师页占满可视区域并禁用整页外层滚动，只有中间聊天记录区 `.feed` 上下滚动；底部输入框固定在窗口底部，不随聊天记录滚动。`App.vue` 仅在 `f.page==='mentor'` 时给 `main` 加 `mentor` 类（桌面隐藏外层滚动，宽度 ≤800px 时恢复整页滚动）；其他页面的滚动行为不受影响。进入会话时自动定位到最新消息。
 - **验证**：`npm test` 22/22、`npm run build`、公网 27/27、登录浏览器验收通过；`verify_mentor_layout.js` 在 1440×900 下确认欢迎页与对话页正常渲染、6 个底部控件全部位于输入框内、主区域无溢出且无横向滚动、推荐问题点击直接发送并渲染回复、测试会话已删除并恢复原始会话列表；`verify_mentor_stop.js` 复测通过；`verify_mentor_fixed.js` 在 1440×900、1366×650、1280×720 三种窗口下确认整页无外层滚动、聊天区可滚动且打开时定位底部、滚动前后输入框位置完全不变并位于视口内，成长驾驶舱仍可正常滚动且测试长对话已清理。证据：`docs/evidence/deploy/mentor-redesign-verification.json`、`mentor-fixed-composer-verification.json`、`devforge-mentor-redesign-welcome.png`、`devforge-mentor-redesign-chat.png`、`devforge-mentor-fixed-composer.png`。
 
-### 2026-12-26 项目中心：本机桥接（公网版绑定本机工程目录）
+### 2026-12-26 项目中心：GitHub 源码同步（替代本机桥接）
 
-- **原因**：原「本地目录」由后端直接读取磁盘。DevForge 迁到腾讯云 Linux 容器后没有 `D:` 盘，Windows 路径 `D:\vibe coding\EasyExam` 无法通过绝对路径校验，也无法读取源码/Git/运行测试。
-- **方案**：新增 `backend/bridge.py` 与根目录 `启动本机桥接.bat`。桥接程序运行在用户自己的 Windows 电脑上，仅监听 `127.0.0.1:8791`；公网页面在 `state.bridge.enabled=true`（服务器 `/opt/devforge/.env` 配置 `DEVFORGE_BRIDGE=1`）时，直接通过本机桥接完成目录校验、工程文件浏览、Git 审查与测试执行，云端只保存项目记录与测试记录（`POST /api/projects/{pid}/runs`）。本地桌面版未配置该开关时保持原有行为不变。
-- **安全边界**：桥接只绑定回环地址；拒绝非本机 Host；仅接受 `http://134.175.132.41` 与本地桌面来源，并通过 `X-DevForge-Bridge: 1` 自定义请求头触发 CORS 预检；复用 `backend/projects.py` 的目录限制、敏感信息脱敏和快照测试逻辑。
-- **使用方法**：在运行浏览器的那台 Windows 电脑上保持本机桥接运行即可（已配置 Windows 计划任务 `DevForgeBridge`：用户登录后隐藏运行 `启动本机桥接-后台.vbs` → `.venv\Scripts\python.exe -m backend.bridge`，异常退出 1 分钟后自动重试，最多 3 次；无需手动打开窗口，也没有可见窗口）。打开公网项目中心 → 项目设置 → 粘贴本机工程绝对路径（例如 `D:\vibe coding\EasyExam`）→ 保存；项目标题旁显示绿色「本机桥接已连接」。也可随时双击 `启动本机桥接.bat` 临时前台启动。仅在运行桥接的这台电脑的浏览器可用；换设备或桥接被停止会提示未启动。若浏览器询问是否允许访问本地网络/设备，请选择允许。管理计划任务：`Get-ScheduledTask -TaskName DevForgeBridge`、`Start-ScheduledTask -TaskName DevForgeBridge`、`Stop-ScheduledTask -TaskName DevForgeBridge`、`Disable-ScheduledTask -TaskName DevForgeBridge`、`Unregister-ScheduledTask -TaskName DevForgeBridge -Confirm:$false`。
-- **测试与验收**：Python `pytest -q` 75 passed（新增 `tests/test_bridge.py`，覆盖预检/CORS、目录校验、文件读取与脱敏、路径越界、Git、临时副本运行测试、云端测试记录保存）；前端 `npm test` 22/22、`npm run build` 通过；真实公网页面 + 本机桥接浏览器验收 `project-bridge-verification.json` / 截图 `devforge-project-bridge.png`（考易通目录树、README 预览、`easyexam-server` 识别 `mvn -B test`、Git 提交历史、项目设置保存均通过，控制台/页面/失败请求均为 0）；公网验收 27/27、登录浏览器验收通过。
-- **回滚**：从 `/opt/devforge/.env` 删除 `DEVFORGE_BRIDGE=1` 并 `docker compose up -d --force-recreate app`；后端/前端文件可从 `/opt/devforge/backup/bridge-20261226` 与 `/opt/devforge/backup/web-before-bridge-20261226` 恢复。
+- **背景**：原方案由用户电脑上的本机桥接（`backend/bridge.py` + Windows 计划任务）读取 `D:\vibe coding\EasyExam`，每次只能在运行桥接的电脑上查看。现改为云服务器直接从 GitHub 拉取源码，任意设备打开公网页面都能访问并手动刷新。
+- **方案**：新增 `backend/repos.py` 与 `POST /api/repos/sync`（body `{id,url,branch}`）。仅接受公开 GitHub HTTPS 仓库地址（`https://github.com/<owner>/<repo>`）与合法分支名；`deploy/Dockerfile` 增加 `git ca-certificates`；首次采用部分克隆 + 稀疏检出（`git clone --depth 20 --filter=blob:none --no-checkout`、`core.sparseCheckout=true`、`.git/info/sparse-checkout` 排除图片/压缩包/Office 等大二进制后 `git read-tree -mu HEAD`）到 `/data/repos/<项目ID>`，不写入 `extensions.worktreeConfig` / `config.worktree` 以通过 Git 安全审查；之后 `fetch --depth 20 --filter=blob:none` + `checkout -B` + `reset --hard` + `clean -fdx` 增量刷新，失败自动回退为临时目录重新克隆；同步结果写回项目字段 `path, repo_url, repo_branch, repo_commit, repo_commit_at, repo_message, repo_synced_at`。已有 `/api/projects/{pid}/tree|file|git` 端点直接读取同步后的仓库。
+- **前端**：服务器 `/opt/devforge/.env` 配置 `DEVFORGE_CLOUD=1`（替代原 `DEVFORGE_BRIDGE=1`），`/api/state` 返回 `cloud.enabled=true`；项目设置改为「GitHub 仓库地址 + 分支」，保存时自动拉取，项目标题旁显示「GitHub · 分支」「提交短 SHA」与「同步最新代码」按钮；移除本机桥接前端代码、`backend/bridge.py`、桥接测试与启动脚本，Windows 计划任务 `DevForgeBridge` 已停用并删除。
+- **边界**：仅支持公开仓库；云端容器只安装 Git 与 Python，Maven/Node/Java 测试仍建议在本地 IDE 运行；本地桌面版未配置 `DEVFORGE_CLOUD` 时保持原有「本地目录」行为。
+- **验收**：Python `pytest -q` 76 passed（新增 `tests/test_repos.py` 5 项：GitHub URL/分支校验、克隆与增量刷新、二进制排除、无 `config.worktree`、分支不存在提示）；前端 `npm test` 22/22、`npm run build` 通过；公网浏览器验收 `project-github-verification.json` / 截图 `devforge-project-github.png`（考易通已同步 `924b39a19be2`，目录树、README 预览、`easyexam-server` 识别 `mvn -B test`、Git 提交历史、手动「同步最新代码」约 1.2–1.6 秒、项目设置「保存并拉取」均通过，控制台/页面/失败请求均为 0）；公网验收脚本 27/27 通过，容器重建后 50 个任务与学习进度完整保留。首次克隆约 6 秒（12 MB），增量刷新约 1–3 秒。
+- **学习流程边界（已与用户确认）**：采用「本地写代码 + 本地跑测试；公网看代码 / 问 AI 导师 / 记进度」。云端容器只保留 Git 与 Python，不安装 JDK/Maven/MySQL，Maven 测试按钮在云端会提示环境不可用，测试仍在本地 IDE 运行；项目中心安全过滤保持原规则（隐藏 `database` 等目录），不因此放宽。
+
+### 2026-12-26 项目中心：本机桥接（已停用，由 GitHub 源码同步替代）
+
+- 历史记录：曾新增 `backend/bridge.py` 与 `启动本机桥接.bat`，通过 Windows 计划任务 `DevForgeBridge` 自动启动 `127.0.0.1:8791` 桥接，公网页面直连本机读取目录；已按用户要求整体替换为上一节的 GitHub 源码同步，相关文件、任务与配置均已移除。
 
 ## 6. 常用运维命令（在服务器 root 下执行）
 

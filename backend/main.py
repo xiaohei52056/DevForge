@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import db, ai, assessment, projects, auth
+from . import db, ai, assessment, projects, auth, repos
 from .curriculum import STAGES, TASKS, CAPSTONES
 
 app = FastAPI(title='DevForge', docs_url=None, redoc_url=None, openapi_url=None)
@@ -53,6 +53,7 @@ app.include_router(auth.router)
 app.include_router(ai.router)
 app.include_router(assessment.router)
 app.include_router(projects.router)
+app.include_router(repos.router)
 
 
 @app.get('/api/health')
@@ -64,8 +65,7 @@ def health():
 def state():
     return {**db.snapshot(), 'tasks':TASKS,'stages':STAGES,'capstones':CAPSTONES,
             'configured':bool(ai.key()), 'envKey':bool(os.getenv('DEEPSEEK_API_KEY')),
-            'bridge':{'enabled':os.getenv('DEVFORGE_BRIDGE','').strip() == '1',
-                      'port':int(os.getenv('DEVFORGE_BRIDGE_PORT','8791'))}}
+            'cloud':{'enabled':os.getenv('DEVFORGE_CLOUD','').strip() == '1'}}
 
 
 def validate(body, allowed):

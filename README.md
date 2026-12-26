@@ -26,9 +26,11 @@
 
 公网入口：<http://134.175.132.41/DevForge/>（腾讯云 Docker 部署，架构、配置、更新与回滚见 `docs/DEPLOY_TENCENT_CLOUD.md`）。本地根路径 `http://127.0.0.1:8790` 仍可继续使用；前端构建基址为 `/DevForge/`，后端同时兼容根路径与前缀。
 
-### 公网版绑定本机工程（本机桥接）
+### 公网版项目源码：GitHub 同步
 
-云端服务器无法读取你电脑上的磁盘。要在公网版使用项目中心的「工程文件 / Git 审查 / 运行测试」，请在**这台 Windows 电脑**上运行本机桥接：`启动本机桥接.bat`（前台可见窗口）或 `启动本机桥接-后台.vbs`（隐藏后台）。本机已通过 Windows 计划任务 `DevForgeBridge` 配置**登录后自动启动**，正常开机后无需再手动打开；打开公网项目中心 → 项目设置 → 粘贴本机工程绝对路径保存，标题旁显示绿色「本机桥接已连接」即生效。仅在运行桥接的这台电脑的浏览器可用（桥接只监听 `127.0.0.1:8791`，只接受本系统页面请求）。查看/停用计划任务：`Get-ScheduledTask -TaskName DevForgeBridge`、`Disable-ScheduledTask -TaskName DevForgeBridge`；删除任务：`Unregister-ScheduledTask -TaskName DevForgeBridge -Confirm:$false`。
+云端服务器无法读取你电脑上的磁盘。公网版项目中心的「工程文件 / Git 审查」改为直接从 GitHub 拉取源码：打开项目中心 → 项目设置 → 填写**公开的 GitHub 仓库地址**（例如 `https://github.com/xiaohei52056/EasyExam`）和分支（默认 `main`）→ 点「保存并拉取」，云端会把仓库浅克隆到服务器数据卷 `/data/repos/<项目ID>`（保留最近 20 条提交；只下载文本源码、配置和文档，跳过图片/压缩包/Office 等大二进制文件，考易通约 12 MB、首次约 6 秒）。之后随时点项目标题旁的「同步最新代码」即可手动刷新到最新提交（增量约 1–3 秒），任何设备打开公网页面都能查看代码与提交历史，不再依赖本机桥接程序。云端只读取 GitHub 上已推送的提交，本地未提交的改动需先 `commit + push`。
+
+云端容器只预装 Git 与 Python；在云端运行 Maven / Node / Java 测试命令需要另外安装对应运行时，目前建议测试仍在本地 IDE 运行。本地桌面版未设置 `DEVFORGE_CLOUD=1` 时仍使用「本地目录」读取本机磁盘。
 
 ### 登录鉴权
 

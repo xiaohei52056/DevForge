@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T15:44:26",
+  "generated_at": "2026-12-26T17:45:00",
   "base_url": "http://134.175.132.41/DevForge/",
   "auth_enabled": true,
   "passed": 27,
@@ -30,8 +30,8 @@
         "count": 2,
         "bad": [],
         "types": {
-          "js": "text/javascript",
-          "css": "text/css"
+          "css": "text/css",
+          "js": "text/javascript"
         }
       }
     },

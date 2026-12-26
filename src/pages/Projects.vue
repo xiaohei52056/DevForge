@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Bot, Boxes, Braces, BriefcaseBusiness, Check, ChevronRight, ClipboardList, ExternalLink, FileCode2,
   FileText, Folder, FolderGit2, GitBranch, GraduationCap, Leaf, Library, Link2, LoaderCircle, Pencil, Play, Plus, RefreshCw,
   ScrollText, Terminal, Trash2, X } from 'lucide-vue-next'
-import { api, bridgeApi, markdown, uid, useForge } from '../store'
+import { api, markdown, uid, useForge } from '../store'
 
 const SourcePane = defineAsyncComponent(() => import('../components/SourcePane.vue'))
 const f = useForge(), s = f.s
@@ -24,8 +24,15 @@ const file = ref(''), source = ref<any>({}), selected = ref(''), part = ref(0), 
 const git = ref<any>(), gitTab = ref('status')
 const modal = ref(''), busy = ref(false), error = ref(''), loading = ref(false), saving = ref(false), pendingTest = ref('')
 const draft = ref<any>({}), doc = ref<any>({}), docId = ref('')
-const useBridge = computed(() => !!s.bridge?.enabled)
-const bridgeState = ref<'checking'|'online'|'offline'>('checking')
+const cloud = computed(() => !!s.cloud?.enabled)
+const hasSource = computed(() => cloud.value ? !!project.value?.repo_url : !!project.value?.path)
+const displayRepo = computed(() => {
+  const p = project.value
+  if (!p) return ''
+  if (!cloud.value) return p.path || ''
+  return (p.repo_url || '').replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/\/+$/, '').replace(/\.git$/, '')
+})
+const syncing = ref(false)
 const activeDoc = computed(() => project.value?.docs?.find((d:any) => d.id === docId.value) || project.value?.docs?.[0])
 const currentDocs = computed(() => project.value?.docs || [])
 const commands = computed<string[]>(() => Object.keys(tree.value.commands))
@@ -35,10 +42,13 @@ let seq = 0
 
 function done(taskId:string) { return s.progress[taskId]?.status === 'done' }
 function down(name:string) { return folder.value ? folder.value + '/' + name : name }
+function linked(p:any) { return cloud.value ? !!p.repo_url : !!p.path }
+function linkLabel(p:any) { return cloud.value ? (p.repo_url ? (p.repo_branch || 'main') : '未关联') : (p.path ? '已关联' : '未关联') }
 function editProject(isNew=false) {
-  draft.value = isNew ? {name:'', id:'', path:'', description:'', docs:[]} : {...project.value}
+  draft.value = isNew
+    ? {name:'', id:'', path:'', repo_url:'', repo_branch:'main', description:'', docs:[]}
+    : {...project.value, repo_url:(project.value?.repo_url || '').replace(/\.git$/, ''), repo_branch:project.value?.repo_branch || 'main'}
   modal.value = 'project'
-  if (useBridge.value) void pingBridge()
 }
 function editDoc(item?:any) {
   doc.value = item ? {...item} : {title:'',text:''}
@@ -54,12 +64,25 @@ async function saveProject() {
     if (action === 'project') {
       item = {...draft.value, name:draft.value.name.trim(), id:draft.value.id || uid()}
       if (!item.name) throw new Error('请填写项目名称')
-      if (item.path.trim()) {
-        item.path = useBridge.value
-          ? (await bridgeApi(s, '/check', {path:item.path.trim()}, 8000)).path
-          : (await api('/api/projects/check', {path:item.path})).path
-        if (useBridge.value) bridgeState.value = 'online'
-      } else item.path = ''
+      if (cloud.value) {
+        const url = (item.repo_url || '').trim()
+        const branch = (item.repo_branch || 'main').trim() || 'main'
+        item.repo_branch = branch
+        if (url) {
+          syncing.value = true
+          f.toast('正在从 GitHub 拉取代码，请稍候…', 'info')
+          const result = await api('/api/repos/sync', {id:item.id, url, branch})
+          Object.assign(item, result)
+          item.repo_url = url.replace(/\/+$/, '')
+        } else {
+          Object.assign(item, {path:'', repo_url:'', repo_branch:branch, repo_commit:'', repo_commit_at:'', repo_synced_at:'', repo_name:'', repo_message:''})
+        }
+      } else {
+        delete item.repo_url
+        delete item.repo_branch
+        if (item.path.trim()) item.path = (await api('/api/projects/check', {path:item.path})).path
+        else item.path = ''
+      }
     } else if (action === 'doc') {
       const d = {...doc.value, id:doc.value.id || uid(), title:doc.value.title.trim(), text:doc.value.text.trim()}
       if (!d.title || !d.text) throw new Error('请填写资料标题和内容')
@@ -80,24 +103,16 @@ async function saveProject() {
       if (id.value === item.id) reset()
       else f.go('projects', item.id)
     } else if (action === 'remove-project') f.go('projects', list[0]?.id)
-    f.toast('已更新本地项目资料','success')
+    f.toast(cloud.value && action === 'project' && item.repo_url ? '已保存并从 GitHub 同步最新代码' : '已更新项目资料','success')
   } catch (e:any) { f.toast(e.message,'error') }
-  finally { saving.value = false }
+  finally { saving.value = false; syncing.value = false }
 }
 async function inspect(kind:'tree'|'file'|'git', path='', piece=0) {
   const token = ++seq
   error.value = ''
   loading.value = true
   try {
-    let value:any
-    if (useBridge.value) {
-      if (!project.value?.path) throw new Error('尚未关联本地工程')
-      const q = new URLSearchParams({root:project.value.path, path, part:String(piece)})
-      value = await bridgeApi(s, kind === 'git' ? '/git?' + q.toString() : '/' + kind + '?' + q.toString(), undefined, 20000)
-      bridgeState.value = 'online'
-    } else {
-      value = await api(repo.value + '/' + kind + '?path=' + encodeURIComponent(path) + '&part=' + piece)
-    }
+    const value:any = await api(repo.value + '/' + kind + '?path=' + encodeURIComponent(path) + '&part=' + piece)
     if (seq !== token) return
     if (kind === 'tree') {
       tree.value = value
@@ -121,29 +136,29 @@ function reset() {
   folder.value = file.value = error.value = docId.value = currentRun.value = modal.value = ''
   git.value = null
   loading.value = false
-  if (project.value?.path) void inspect('tree')
+  if (hasSource.value) void inspect('tree')
 }
 watch(id, reset)
-onMounted(() => { reset(); if (useBridge.value) void pingBridge() })
-async function pingBridge() {
-  if (!useBridge.value) return
-  const was = bridgeState.value
+onMounted(reset)
+async function syncRepo() {
+  if (syncing.value || !project.value?.repo_url) return
+  syncing.value = true
+  error.value = ''
   try {
-    await bridgeApi(s, '/health', undefined, 2500)
-    bridgeState.value = 'online'
-    if (was === 'offline' && project.value?.path) {
-      if (tab.value === 'git' && !git.value) void inspect('git')
-      else if (tab.value === 'files' && !tree.value.items.length) void inspect('tree')
-    }
-  } catch {
-    bridgeState.value = 'offline'
-  }
+    const raw = displayRepo.value
+    const result = await api('/api/repos/sync', {id:id.value, url:'https://github.com/' + raw, branch:project.value.repo_branch || 'main'})
+    await f.refresh()
+    reset()
+    f.toast('已同步最新代码：' + result.repo_commit + ' · ' + result.repo_branch)
+  } catch (e:any) {
+    error.value = e.message
+    f.toast(e.message,'error')
+  } finally { syncing.value = false }
 }
 function changeTab(key:string) {
   tab.value = key
   error.value = ''
-  if (useBridge.value && bridgeState.value === 'offline') void pingBridge()
-  if (key === 'git' && project.value?.path && !git.value) void inspect('git')
+  if (key === 'git' && hasSource.value && !git.value) void inspect('git')
 }
 function trust(key:string) {
   pendingTest.value = key
@@ -156,15 +171,7 @@ async function runTest() {
   busy.value = true
   tab.value = 'tests'
   try {
-    let result:any
-    if (useBridge.value) {
-      if (!project.value?.path) throw new Error('尚未关联本地工程')
-      result = await bridgeApi(s, '/run', {root:project.value.path, ...params, project:pid}, 140000)
-      result = await api(repo.value + '/runs', result)
-      bridgeState.value = 'online'
-    } else {
-      result = await api(repo.value + '/run', params)
-    }
+    const result:any = await api(repo.value + '/run', params)
     await f.refresh()
     if (pid === id.value) currentRun.value = result.id
     f.toast(result.ok ? '进程与测试计数均通过' : '测试未通过，请查看输出',result.ok ? 'success' : 'error')
@@ -204,20 +211,24 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
       <button v-for="p in s.projects" :key="p.id" :class="['project-card',{chosen:p.id===id}]" @click="f.go('projects',p.id)">
         <div class="row between">
           <span class="glyph" :style="{color:'var('+(meta[p.id]?.[1] || '--blue')+')'}"><component :is="meta[p.id]?.[0] || Boxes" :size="20"/></span>
-          <span class="small row muted"><span :class="['signal',{connected:p.path}]"></span>{{p.path?'已关联':'未关联'}}</span>
+          <span class="small row muted"><span :class="['signal',{connected:linked(p)}]"></span>{{linkLabel(p)}}</span>
         </div>
         <strong>{{p.name}}</strong>
-        <span class="small muted tagline">{{p.description || '本地实战项目'}}</span>
+        <span class="small muted tagline">{{p.description || (cloud ? 'GitHub 实战项目' : '本地实战项目')}}</span>
       </button>
     </div>
     <section class="panel stack" v-if="project">
       <div class="row between wrap">
         <div class="row grow">
           <h2>{{project.name}}</h2>
-          <span class="mono small muted ellipsis" :title="project.path">{{project.path || '尚未关联本地工程'}}</span>
-          <span v-if="useBridge && project.path" class="tag" :class="bridgeState==='online'?'green':bridgeState==='offline'?'red':'amber'">本机桥接{{bridgeState==='online'?'已连接':bridgeState==='offline'?'未启动':'检测中'}}</span>
+          <span class="mono small muted ellipsis" :title="displayRepo">{{displayRepo || (cloud ? '尚未关联 GitHub 仓库' : '尚未关联本地工程')}}</span>
+          <span v-if="cloud && project.repo_url" class="tag green">GitHub · {{project.repo_branch || 'main'}}</span>
+          <span v-if="cloud && project.repo_url && project.repo_commit" class="tag mono" :title="'最近同步 '+(project.repo_synced_at||'')">{{project.repo_commit.slice(0,7)}}</span>
         </div>
-        <button class="btn sm" @click="editProject()"><component :is="project.path ? Pencil : Link2" :size="14"/>{{project.path?'项目设置':'关联本地工程'}}</button>
+        <div class="row wrap">
+          <button v-if="cloud && project.repo_url" class="btn sm" :disabled="syncing" @click="syncRepo"><component :is="syncing ? LoaderCircle : RefreshCw" :size="14"/>{{syncing?'同步中…':'同步最新代码'}}</button>
+          <button class="btn sm" @click="editProject()"><component :is="hasSource ? Pencil : Link2" :size="14"/>{{hasSource?'项目设置':(cloud?'关联 GitHub 仓库':'关联本地工程')}}</button>
+        </div>
       </div>
       <div class="tabrow">
         <button v-for="t in tabs" :key="t[0]" :class="['row',{active:tab===t[0]}]" @click="changeTab(t[0])">
@@ -225,11 +236,12 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         </button>
       </div>
       <div v-if="error" class="row small issue">{{error}}</div>
-      <div v-if="!project.path && ['files','git'].includes(tab)" class="placeholder stack">
+      <div v-if="!hasSource && ['files','git'].includes(tab)" class="placeholder stack">
         <FolderGit2 :size="34" style="color:var(--accent)"/>
-        <h3>把已有工程带进训练</h3>
-        <p class="muted small">关联后可浏览源码、审查 Git 变更，在副本中手动运行测试。</p>
-        <button class="btn primary" @click="editProject()"><Link2 :size="16"/>选择工程路径</button>
+        <h3>{{cloud ? '从 GitHub 获取项目源码' : '把已有工程带进训练'}}</h3>
+        <p class="muted small" v-if="cloud">关联公开的 GitHub 仓库后，云端会拉取源码，让你在任何设备上浏览代码、查看提交历史，并随时手动同步最新代码。</p>
+        <p class="muted small" v-else>关联后可浏览源码、审查 Git 变更，在副本中手动运行测试。</p>
+        <button class="btn primary" @click="editProject()"><Link2 :size="16"/>{{cloud ? '填写 GitHub 仓库' : '选择工程路径'}}</button>
       </div>
       <template v-else-if="tab==='files'">
         <div class="row between wrap">
@@ -360,17 +372,15 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         <template v-if="modal==='project' || modal==='task'">
           <label class="field">{{modal==='task'?'任务标题':'项目名称'}}<input v-model="draft.name" maxlength="64" required /></label>
           <label class="field">{{modal==='task'?'训练要求':'项目简介'}}<textarea v-model="draft.description" rows="3" :maxlength="modal==='task'?1500:150" :required="modal==='task'"></textarea></label>
-          <label class="field" v-if="modal==='project'">本地目录（选填）<input v-model="draft.path" placeholder="D:\projects\my-app" maxlength="1000"/><span class="muted small" v-if="useBridge">{{ bridgeState==='online' ? '本机桥接已连接：公网版通过你电脑上的桥接程序读取目录（已设置开机自动启动，无需手动打开；仅运行桥接的这台电脑的浏览器可用）。' : '本机桥接未启动：请等待几秒后点「重新检测」，或双击 DevForge 目录里的「启动本机桥接.bat」临时启动。' }}</span><span class="muted small" v-else>粘贴本机工程的绝对路径，留空即解除关联。不会自动运行程序或发送代码。</span></label>
-          <div class="row small" v-if="modal==='project' && useBridge" style="gap:8px">
-            <span class="tag" :class="bridgeState==='online'?'green':bridgeState==='offline'?'red':'amber'">本机桥接{{bridgeState==='online'?'已连接':bridgeState==='offline'?'未启动':'检测中'}}</span>
-            <button type="button" class="btn sm" @click="pingBridge">重新检测</button>
-          </div>
+          <label class="field" v-if="modal==='project' && cloud">GitHub 仓库地址（公开仓库）<input v-model="draft.repo_url" placeholder="https://github.com/xiaohei52056/EasyExam" maxlength="500"/><span class="muted small">保存时云端会从 GitHub 拉取代码，之后可用「同步最新代码」手动刷新；留空即解除关联。目前仅支持公开仓库。</span></label>
+          <label class="field" v-if="modal==='project' && cloud">分支<input v-model="draft.repo_branch" placeholder="main" maxlength="100"/></label>
+          <label class="field" v-if="modal==='project' && !cloud">本地目录（选填）<input v-model="draft.path" placeholder="D:\projects\my-app" maxlength="1000"/><span class="muted small">粘贴本机工程的绝对路径，留空即解除关联。不会自动运行程序或发送代码。</span></label>
           <button v-if="modal==='project' && draft.id && !meta[draft.id] && !tasks.length" type="button" class="btn sm danger" style="align-self:flex-start" @click="modal='remove-project'">移除项目</button>
         </template>
         <template v-else-if="modal==='test'">
           <div class="mono small console">{{folder||rootLabel}} &gt; {{tree.commands[pendingTest]}}</div>
-          <p>仅运行你信任的工程。将复制可读取的文件到临时目录，并在你的本机权限下执行项目脚本。</p>
-          <p class="small muted">临时副本没有安全隔离。脚本仍可读写系统文件、访问网络或外部数据库。不会自动安装 npm 依赖，Maven 可能下载依赖。测试输出经基础脱敏后会存入本机记录。</p>
+          <p>{{cloud ? '仅运行你信任的工程。将复制可读取的文件到临时目录，并在云服务器的隔离容器内执行项目脚本。' : '仅运行你信任的工程。将复制可读取的文件到临时目录，并在你的本机权限下执行项目脚本。'}}</p>
+          <p class="small muted">{{cloud ? '当前云端容器仅提供 Git 与 Python，Maven/Node/Java 测试命令可能无法执行；运行前不会自动安装依赖。' : '临时副本没有安全隔离。脚本仍可读写系统文件、访问网络或外部数据库。不会自动安装 npm 依赖，Maven 可能下载依赖。'}}测试输出经基础脱敏后会存入项目记录。</p>
         </template>
         <template v-else-if="modal==='doc'">
           <label class="field">资料标题<input v-model="doc.title" maxlength="80" required/></label>
@@ -379,7 +389,7 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
         <p v-else>{{modal==='remove-doc'?'确定删除这份资料？':'移除后会同时删除在 DevForge 中保存的项目资料，不会删除本地工程。'}}</p>
         <div class="row" style="justify-content:flex-end">
           <button type="button" class="btn" @click="modal=''">取消</button>
-          <button type="submit" class="btn" :class="modal.startsWith('remove')?'danger':'primary'" :disabled="saving">{{modal==='test'?'信任并运行':modal.startsWith('remove')?'确认删除':'保存'}}</button>
+          <button type="submit" class="btn" :class="modal.startsWith('remove')?'danger':'primary'" :disabled="saving">{{modal==='test'?'信任并运行':modal.startsWith('remove')?'确认删除':(modal==='project' && cloud ? '保存并拉取' : '保存')}}</button>
         </div>
       </form>
     </div>
