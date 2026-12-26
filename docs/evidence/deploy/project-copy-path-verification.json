@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-26T12:07:23.756Z",
+  "started_at": "2026-12-26T12:19:25.778Z",
   "url": "http://134.175.132.41/DevForge/",
   "selectable": {
     "breadcrumb_text": "easyexam-web",
@@ -11,26 +11,13 @@
       "刷新目录",
       "复制当前路径：easyexam-web"
     ],
-    "entry_copy_titles": [
-      "复制路径：easyexam-web/public",
-      "复制路径：easyexam-web/src",
-      "复制路径：easyexam-web/index.html",
-      "复制路径：easyexam-web/package-lock.json",
-      "复制路径：easyexam-web/package.json",
-      "复制路径：easyexam-web/vite.config.js",
-      "复制路径：easyexam-web/vitest.config.js"
-    ]
+    "entry_copy_titles": []
   },
   "folder_copy": {
     "captured": [
       "easyexam-web"
     ],
     "notice": "已复制路径：easyexam-web"
-  },
-  "file_row_copy": {
-    "captured": "easyexam-web/vite.config.js",
-    "notice": "已复制路径：easyexam-web/vite.config.js",
-    "file_not_opened_by_copy": true
   },
   "header_copy": {
     "captured": "easyexam-web/vite.config.js",
@@ -39,7 +26,11 @@
   },
   "copied_icon": {
     "title": "复制文件路径：easyexam-web/vite.config.js",
-    "has_svg": true
+    "has_svg": true,
+    "copy_buttons": [
+      "复制当前路径：easyexam-web",
+      "复制文件路径：easyexam-web/vite.config.js"
+    ]
   },
   "source_visible": true,
   "consoleErrors": [],

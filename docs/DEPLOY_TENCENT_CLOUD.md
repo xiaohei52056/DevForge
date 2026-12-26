@@ -161,12 +161,18 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 ### 2026-12-26 项目中心：目录与文件路径可选中、一键复制
 
 - **改动（`src/pages/Projects.vue`）**：
-  - 目录面包屑新增复制按钮，复制当前目录相对路径（根目录复制项目显示名，进入目录后如 `easyexam-web`）；文件列表每一行新增复制按钮，复制完整相对路径（如 `easyexam-web/vite.config.js`），点击复制不会误打开文件；源码标题旁新增复制按钮，复制当前打开文件路径。
+  - 目录面包屑新增复制按钮，复制当前目录相对路径（根目录复制项目显示名，进入目录后如 `easyexam-web`）；源码标题旁新增复制按钮，复制当前打开文件路径。文件列表每一行不再放复制图标（2026-12-26 精简，仅保留上述两个复制入口）。
   - 面包屑路径与文件名设置 `user-select:text`，支持直接拖选文字后 Ctrl+C 复制。
   - 复制逻辑优先 `navigator.clipboard.writeText`；公网纯 HTTP 非安全上下文会降级到隐藏 textarea + `document.execCommand('copy')`。复制成功按钮短暂变为对勾，并弹出 `已复制路径：…` 提示；失败时提示手动选择文字复制。
-  - 文件列表行由单个 `<button>` 调整为「行容器 + 主打开按钮 + 复制按钮」，保留原选中高亮与文件打开行为；项目中心记忆功能兼容。
+  - 文件列表每行仅保留「打开」按钮（文件项文字可选中），不显示复制图标；保留原选中高亮与文件打开行为；项目中心记忆功能兼容。
 - **验证**：`npm test` 22/22、`npm run build` 通过；公网前端更新为 `assets/index-BhvX5ney.js`。`verify_project_copy_path.js`（`project-copy-path-verification.json`）`ok=true`：HTTP 环境下捕获到目录复制 `easyexam-web`、文件行复制 `easyexam-web/vite.config.js`、源码标题复制同路径，路径文字 `user-select=text`，复制按钮不误触打开文件，Monaco 源码正常显示，控制台/页面/失败请求均为 0；`verify_project_memory.js` 回归 `ok=true`；公网验收 27/27。截图 `docs/evidence/deploy/devforge-project-copy-path.png`。
 - **部署备份**：改前前端备份 `/opt/devforge/backup/projects-copy-path-20261226/web`；仅更新 `/opt/devforge/web`，未改后端与容器。
+
+### 2026-12-26 项目中心：路径复制按钮精简为两个
+
+- **改动（`src/pages/Projects.vue`）**：按用户要求去掉文件列表每一行的复制图标，只保留两个复制入口——目录面包屑旁的「复制当前路径」（复制当前目录）与源码标题旁的「复制当前文件路径」（复制当前打开文件）；路径文字仍可拖选复制，刷新目录按钮保留。复制逻辑与 HTTP 降级不变。
+- **验证**：`npm test` 22/22、`npm run build` 通过；公网前端更新为 `assets/index-Uk1IWgz_.js`。`verify_project_copy_path.js`（`project-copy-path-verification.json`）`ok=true`：文件列表无 `.entry-copy` 按钮，整个工程文件页仅 2 个复制按钮，面包屑复制 `easyexam-web`、源码标题复制 `easyexam-web/vite.config.js`，路径文字可选中，Monaco 源码可见，控制台/页面/失败请求均为 0；截图 `docs/evidence/deploy/devforge-project-copy-path.png`。
+- **部署备份**：改前前端备份 `/opt/devforge/backup/projects-copy-two-buttons-20261226/web`；仅更新 `/opt/devforge/web`，未改后端与容器。
 
 ### 2026-12-26 项目中心：本机桥接（已停用，由 GitHub 源码同步替代）
 

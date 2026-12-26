@@ -338,7 +338,6 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
                 <component :is="entry.folder ? Folder : FileCode2" :size="16" :style="{color:entry.folder?'var(--blue)':'var(--muted)'}"/>
                 <span class="ellipsis entry-name">{{entry.name}}</span>
               </button>
-              <button class="icon-btn entry-copy" :title="'复制路径：' + down(entry.name)" :aria-label="'复制路径：' + down(entry.name)" @click.stop="copyPath(down(entry.name))"><component :is="copiedPath === down(entry.name) ? Check : Copy" :size="13"/></button>
             </div>
             <div class="empty small" v-if="!tree.items.length">{{loading?'正在读取…':'没有可查看的文件'}}</div>
           </aside>
@@ -506,11 +505,9 @@ const gitLabels: Record<string,string> = { status:'工作区',diff:'代码变更
 .placeholder .btn { margin-top:8px }
 .browser { display:grid; grid-template-columns: 238px minmax(0,1fr); border:1px solid var(--line); border-radius:12px;overflow:hidden; min-height:300px }
 .files { overflow:auto; max-height:584px; padding:8px; border-right:1px solid var(--line); background:color-mix(in srgb,var(--bg) 50%,var(--panel)) }
-.entry { display:flex; align-items:center; gap:2px; width:100%; color:var(--text); font-size:13px; border-radius:7px; line-height:1.5 }
+.entry { display:flex; align-items:center; width:100%; color:var(--text); font-size:13px; border-radius:7px; line-height:1.5 }
 .entry-btn { padding:10px; text-align:left }
-.entry-open { display:flex; align-items:center; gap:9px; flex:1; min-width:0; padding:10px 0 10px 10px; text-align:left; color:inherit; font-size:13px; line-height:1.5; user-select:text; -webkit-user-select:text }
-.entry-copy { flex:none; width:26px; height:26px; margin-right:2px; opacity:.55; padding:0 }
-.entry:hover .entry-copy,.entry-copy:focus-visible { opacity:1 }
+.entry-open { display:flex; align-items:center; gap:9px; flex:1; min-width:0; padding:10px; text-align:left; color:inherit; font-size:13px; line-height:1.5; user-select:text; -webkit-user-select:text }
 .entry-name,.file-name { user-select:text; -webkit-user-select:text }
 .entry.selected { background:color-mix(in srgb,var(--accent) 12%,transparent); color:var(--accent) }
 .entry svg { flex:none }
