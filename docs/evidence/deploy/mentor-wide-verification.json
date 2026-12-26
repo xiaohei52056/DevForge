@@ -1,0 +1,239 @@
+{
+  "started_at": "2026-12-26T11:09:23.093Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "viewports": {
+    "1366x768": {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "top": {
+        "x": 249,
+        "y": 93,
+        "w": 1086,
+        "h": 38
+      },
+      "chat": {
+        "x": 249,
+        "y": 141,
+        "w": 1086,
+        "h": 607
+      },
+      "thread": {
+        "x": 265,
+        "y": -3198,
+        "w": 1053,
+        "h": 3911
+      },
+      "composer": {
+        "x": 249,
+        "y": 597,
+        "w": 1086,
+        "h": 151
+      },
+      "composerBox": {
+        "x": 249,
+        "y": 605,
+        "w": 1086,
+        "h": 119
+      },
+      "feedScrollable": true,
+      "feedScrollTop": 3345,
+      "feedScrollHeight": 3933,
+      "feedClientHeight": 456,
+      "layoutChildren": [
+        "chat"
+      ],
+      "topActions": [
+        "新建对话",
+        "历史对话1",
+        "",
+        "长期记忆"
+      ],
+      "title": "AI 私人导师",
+      "docOverflowX": false,
+      "mainOverflowY": false,
+      "viewOverflowY": false
+    },
+    "1280x720": {
+      "viewport": {
+        "w": 1280,
+        "h": 720
+      },
+      "top": {
+        "x": 249,
+        "y": 93,
+        "w": 1000,
+        "h": 38
+      },
+      "chat": {
+        "x": 249,
+        "y": 141,
+        "w": 1000,
+        "h": 559
+      },
+      "thread": {
+        "x": 264,
+        "y": -3198,
+        "w": 969,
+        "h": 3939
+      },
+      "composer": {
+        "x": 249,
+        "y": 549,
+        "w": 1000,
+        "h": 151
+      },
+      "composerBox": {
+        "x": 249,
+        "y": 557,
+        "w": 1000,
+        "h": 119
+      },
+      "feedScrollable": true,
+      "feedScrollTop": 3345,
+      "feedScrollHeight": 3961,
+      "feedClientHeight": 408,
+      "layoutChildren": [
+        "chat"
+      ],
+      "topActions": [
+        "新建对话",
+        "历史对话1",
+        "",
+        "长期记忆"
+      ],
+      "title": "AI 私人导师",
+      "docOverflowX": false,
+      "mainOverflowY": false,
+      "viewOverflowY": false
+    }
+  },
+  "checks": {
+    "history_selection_closes_drawer": true,
+    "escape_closes_drawer": true,
+    "welcome": {
+      "visible": "有什么我能帮你的吗？",
+      "context": "技术导师\nA01 · 接手并分析考易通工程",
+      "thread": null,
+      "composer": {
+        "x": 269,
+        "y": 729,
+        "w": 1120,
+        "h": 151
+      },
+      "layoutChildren": [
+        "chat"
+      ]
+    },
+    "composer_controls": {
+      "selects": [
+        {
+          "label": "导师角色",
+          "inside": true,
+          "value": "技术导师"
+        },
+        {
+          "label": "指导模式",
+          "inside": true,
+          "value": "教学"
+        },
+        {
+          "label": "任务上下文",
+          "inside": true,
+          "value": "A01"
+        },
+        {
+          "label": "分级提示",
+          "inside": true,
+          "value": "0"
+        }
+      ],
+      "toggle": {
+        "inside": true,
+        "text": "DeepSeek"
+      },
+      "send": {
+        "inside": true,
+        "disabled": true,
+        "text": "发送"
+      }
+    },
+    "send_enabled_with_text": true,
+    "base_metrics": {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "top": {
+        "x": 249,
+        "y": 93,
+        "w": 1160,
+        "h": 38
+      },
+      "chat": {
+        "x": 249,
+        "y": 141,
+        "w": 1160,
+        "h": 739
+      },
+      "thread": {
+        "x": 269,
+        "y": -3198,
+        "w": 1120,
+        "h": 3911
+      },
+      "composer": {
+        "x": 269,
+        "y": 729,
+        "w": 1120,
+        "h": 151
+      },
+      "composerBox": {
+        "x": 269,
+        "y": 737,
+        "w": 1120,
+        "h": 119
+      },
+      "feedScrollable": true,
+      "feedScrollTop": 3345,
+      "feedScrollHeight": 3933,
+      "feedClientHeight": 588,
+      "layoutChildren": [
+        "chat"
+      ],
+      "topActions": [
+        "新建对话",
+        "历史对话1",
+        "",
+        "长期记忆"
+      ],
+      "title": "AI 私人导师",
+      "docOverflowX": false,
+      "mainOverflowY": false,
+      "viewOverflowY": false
+    },
+    "composer_fixed": true,
+    "history_drawer": {
+      "drawerVisible": true,
+      "entries": [
+        "我该从哪里开始？"
+      ],
+      "active": "我该从哪里开始？",
+      "scrim": true,
+      "chatStillWide": 1160
+    },
+    "history_button_count": true,
+    "no_sidebar_box_in_layout": true,
+    "title": "AI 私人导师",
+    "wide_thread_1440": true,
+    "wide_composer_1440": true,
+    "top_slim": true,
+    "no_horizontal_overflow": true,
+    "viewport_1366_ok": true,
+    "viewport_1280_ok": true
+  },
+  "errors": [],
+  "ok": true,
+  "finished_at": "2026-12-26T11:09:31.107Z"
+}

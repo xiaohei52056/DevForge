@@ -104,6 +104,15 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **固定输入框与单一滚动区（同日追加）**：AI 私人导师页占满可视区域并禁用整页外层滚动，只有中间聊天记录区 `.feed` 上下滚动；底部输入框固定在窗口底部，不随聊天记录滚动。`App.vue` 仅在 `f.page==='mentor'` 时给 `main` 加 `mentor` 类（桌面隐藏外层滚动，宽度 ≤800px 时恢复整页滚动）；其他页面的滚动行为不受影响。进入会话时自动定位到最新消息。
 - **验证**：`npm test` 22/22、`npm run build`、公网 27/27、登录浏览器验收通过；`verify_mentor_layout.js` 在 1440×900 下确认欢迎页与对话页正常渲染、6 个底部控件全部位于输入框内、主区域无溢出且无横向滚动、推荐问题点击直接发送并渲染回复、测试会话已删除并恢复原始会话列表；`verify_mentor_stop.js` 复测通过；`verify_mentor_fixed.js` 在 1440×900、1366×650、1280×720 三种窗口下确认整页无外层滚动、聊天区可滚动且打开时定位底部、滚动前后输入框位置完全不变并位于视口内，成长驾驶舱仍可正常滚动且测试长对话已清理。证据：`docs/evidence/deploy/mentor-redesign-verification.json`、`mentor-fixed-composer-verification.json`、`devforge-mentor-redesign-welcome.png`、`devforge-mentor-redesign-chat.png`、`devforge-mentor-fixed-composer.png`。
 
+### 2026-12-26 AI 私人导师宽屏布局优化（替代固定左侧历史栏）
+
+- **问题**：原布局固定占用 236px 左侧历史栏，聊天正文限制在 820px、输入框 860px，页面被多个带边框的框子切碎，宽屏下聊天内容视野窄。
+- **改动（仅 `src/pages/Mentor.vue`）**：
+  - 移除常驻左侧历史栏，改为顶部轻量工具栏（38px 高，无边框块）：标题 + DeepSeek 状态 +「新建对话 / 历史对话(数量) / 删除 / 长期记忆」按钮。点击「历史对话」从左侧滑出 300px 抽屉（带遮罩、Esc 关闭、选择会话后自动收起），不再占用聊天宽度。
+  - 阅读区与输入区统一最大宽度 1120px，正文 15px / 1.88 行高；1440×900 下正文宽 1120px、1366×768 下 1053px、1280×720 下 969px，较原 820px 明显加宽。
+  - 底部输入区弱化外框和阴影，角色/模式/任务/提示/DeepSeek 改为无边框轻量工具条，输入框与聊天正文同宽且仍固定底部，只滚动消息区。
+- **验证**：`npm test` 22/22、`npm run build` 通过；浏览器脚本 `verify_mentor_wide.js` 在 1440×900、1366×768、1280×720 三视口 `ok=true`（无横向/外层滚动、输入框滚动前后位置不变、历史抽屉开关与 Esc、输入控件全部在输入框内、发送按钮禁用/启用正常）；`verify_mentor_stop.js` 回归通过；公网验收 27/27。证据：`docs/evidence/deploy/mentor-wide-verification.json`、`devforge-mentor-wide-chat.png`、`devforge-mentor-wide-welcome.png`、`devforge-mentor-history-drawer.png`、`devforge-mentor-wide-1366.png`。
+
 ### 2026-12-26 项目中心：GitHub 源码同步（替代本机桥接）
 
 - **背景**：原方案由用户电脑上的本机桥接（`backend/bridge.py` + Windows 计划任务）读取 `D:\vibe coding\EasyExam`，每次只能在运行桥接的电脑上查看。现改为云服务器直接从 GitHub 拉取源码，任意设备打开公网页面都能访问并手动刷新。

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {computed,ref,nextTick,watch,onMounted} from 'vue'
-import {Plus,Send,Trash2,Bookmark,Square,Brain,Settings2} from 'lucide-vue-next'
+import {computed,ref,nextTick,watch,onMounted,onBeforeUnmount} from 'vue'
+import {Plus,Send,Trash2,Bookmark,Square,Brain,Settings2,History,X} from 'lucide-vue-next'
 import {roles} from './incidents'
 import {useForge,markdown,uid,created,plusDays,api,apiUrl,base} from '../store'
 const f=useForge(),s=f.s
@@ -9,17 +9,20 @@ const chat=computed(()=>s.chats.find((c:any)=>c.id===selected.value))
 const role=ref(f.prompt?f.role:chat.value?.role||'技术导师'),mode=ref('教学'),hint=ref(0)
 const taskId=ref(chat.value?.taskId||f.task.id)
 const task=computed(()=>f.tasks.find(t=>t.id===taskId.value)||f.task)
-const draft=ref(f.prompt),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=ref(s.configured)
+const draft=ref(f.prompt),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=ref(s.configured),historyOpen=ref(false)
 f.prompt=''
 let controller:AbortController|null=null
 function stop(){controller?.abort()}
 function scroll(){nextTick(()=>{if(feed.value)feed.value.scrollTop=feed.value.scrollHeight})}
 function open(id=''){
  if(busy.value)return
- selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;draft.value='';hint.value=0;scroll()
+ selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;draft.value='';hint.value=0;historyOpen.value=false;scroll()
 }
+function newChat(){open()}
+function onKey(e:KeyboardEvent){if(e.key==='Escape')historyOpen.value=false}
 watch(()=>f.param,id=>open(id))
-onMounted(scroll)
+onMounted(()=>{scroll();window.addEventListener('keydown',onKey)})
+onBeforeUnmount(()=>window.removeEventListener('keydown',onKey))
 function local(q:string){
  const t=task.value
  const match=f.tasks.find(x=>q.includes(x.id)||q.includes(x.title))||f.tasks.find(x=>x.skills.some((k:string)=>k.length>2&&q.includes(k)))||t
@@ -87,23 +90,36 @@ async function remove(){
 </script>
 <template>
 <div class="page mentor-page">
- <div class="page-head">
-  <h1>AI 私人导师</h1>
-  <div class="row">
-   <button v-if="chat" class="icon-btn" :disabled="busy" title="删除当前会话" @click="remove"><Trash2/></button>
-   <button class="btn ghost" @click="f.go('settings',s.configured?'memory':'api')"><Settings2/>{{s.configured?'长期记忆':'配置 DeepSeek'}}</button>
+ <header class="mentor-top">
+  <div class="top-title">
+   <h1>AI 私人导师</h1>
+   <span class="status"><span class="dot" :class="{live:s.configured}"></span>{{s.configured?'DeepSeek 已连接':'本地课程模式'}}</span>
   </div>
- </div>
+  <div class="top-actions">
+   <button class="btn sm top-btn primary-soft" :disabled="busy" @click="newChat"><Plus :size="15"/><span>新建对话</span></button>
+   <button class="btn sm top-btn" :class="{active:historyOpen}" aria-label="历史对话" @click="historyOpen=!historyOpen"><History :size="15"/><span>历史对话</span><i class="count" v-if="s.chats.length">{{s.chats.length}}</i></button>
+   <button v-if="chat" class="icon-btn" :disabled="busy" title="删除当前会话" aria-label="删除当前会话" @click="remove"><Trash2 :size="16"/></button>
+   <button class="btn sm top-btn" @click="f.go('settings',s.configured?'memory':'api')"><Settings2 :size="15"/><span>{{s.configured?'长期记忆':'配置 DeepSeek'}}</span></button>
+  </div>
+ </header>
  <div class="layout">
-  <aside class="history">
-   <button class="new-chat" :disabled="busy" @click="open()"><Plus/><span>新建对话</span></button>
-   <div class="history-label">历史会话</div>
-   <div class="history-list">
-    <button v-for="c in s.chats" :key="c.id" class="entry" :class="{active:selected===c.id}" :title="c.title" @click="open(c.id)"><span>{{c.title}}</span></button>
-    <p class="history-empty muted" v-if="!s.chats.length">还没有对话<br>发送第一条消息后自动保存</p>
+  <transition name="drawer">
+   <div v-if="historyOpen" class="history-layer">
+    <div class="history-scrim" @click="historyOpen=false"></div>
+    <aside class="history" role="dialog" aria-label="历史对话">
+     <div class="history-head">
+      <div><strong>历史对话</strong><span class="muted small"> · {{s.chats.length}} 个</span></div>
+      <button class="icon-btn" aria-label="关闭历史对话" @click="historyOpen=false"><X :size="17"/></button>
+     </div>
+     <button class="new-chat" :disabled="busy" @click="newChat"><Plus/><span>新建对话</span></button>
+     <div class="history-list">
+      <button v-for="c in s.chats" :key="c.id" class="entry" :class="{active:selected===c.id}" :title="c.title" @click="open(c.id)"><span>{{c.title}}</span></button>
+      <p class="history-empty muted" v-if="!s.chats.length">还没有对话<br>发送第一条消息后自动保存</p>
+     </div>
+     <div class="history-foot muted"><span class="dot" :class="{live:s.configured}"></span>{{s.configured?'DeepSeek 已连接':'本地课程模式'}}</div>
+    </aside>
    </div>
-   <div class="history-foot muted"><span class="dot" :class="{live:s.configured}"></span>{{s.configured?'DeepSeek 已连接':'本地课程模式'}}</div>
-  </aside>
+  </transition>
   <section class="chat">
    <div ref="feed" class="feed">
     <div v-if="!chat && !busy" class="welcome">
@@ -160,15 +176,30 @@ async function remove(){
 </div>
 </template>
 <style scoped>
-.mentor-page{height:100%;min-height:0;overflow:hidden}
-.mentor-page .page-head{flex-shrink:0}
-.layout{display:grid;grid-template-columns:236px minmax(0,1fr);gap:16px;flex:1;min-height:0;overflow:hidden}
-.history{display:flex;flex-direction:column;min-width:0;min-height:0;background:color-mix(in srgb,var(--panel) 72%,transparent);border:1px solid var(--line);border-radius:18px;padding:14px 12px 12px}
-.new-chat{display:flex;align-items:center;gap:10px;width:100%;height:42px;padding:0 12px;border-radius:11px;background:var(--raised);border:1px solid transparent;font-size:13px;font-weight:500;text-align:left;flex-shrink:0}
+.mentor-page{position:relative;height:100%;min-height:0;overflow:hidden;gap:10px}
+.mentor-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;min-height:38px;padding:0 2px}
+.top-title{display:flex;align-items:center;gap:12px;min-width:0}
+.top-title h1{font-size:19px;font-weight:650;letter-spacing:-.3px;line-height:1.3;white-space:nowrap}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.top-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.top-btn{border-color:transparent;background:transparent;color:var(--muted);min-height:32px;padding:6px 9px}
+.top-btn:hover{background:var(--raised);color:var(--text)}
+.top-btn.active{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--lilac)}
+.top-btn.primary-soft{color:var(--lilac);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.top-btn.primary-soft:hover{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--lilac)}
+.count{font-style:normal;font-size:11px;line-height:1.4;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--lilac)}
+.layout{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
+.chat{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.feed{flex:1;min-height:0;overflow-y:auto;padding:6px clamp(4px,1.2vw,18px) 16px;scroll-padding-bottom:20px}
+.history-layer{position:absolute;inset:0;z-index:40;display:flex}
+.history-scrim{position:absolute;inset:0;background:#02030a99;backdrop-filter:blur(2px)}
+.history{position:relative;display:flex;flex-direction:column;width:min(300px,86vw);height:100%;min-width:0;min-height:0;overflow:hidden;background:var(--panel);border-right:1px solid var(--line);border-radius:0 18px 18px 0;padding:14px 12px 12px;box-shadow:18px 0 50px #0006}
+.history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 10px 8px;flex-shrink:0}
+.history-head strong{font-size:14px;font-weight:600}
+.new-chat{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 12px;border-radius:10px;background:var(--raised);border:1px solid transparent;font-size:13px;font-weight:500;text-align:left;flex-shrink:0}
 .new-chat svg{width:17px;height:17px;color:var(--lilac)}
 .new-chat:not(:disabled):hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--lilac)}
-.history-label{font-size:12px;color:var(--muted);padding:18px 8px 8px;flex-shrink:0}
-.history-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.history-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding-top:8px}
 .entry{display:flex;align-items:center;width:100%;padding:10px 11px;border-radius:10px;text-align:left;color:color-mix(in srgb,var(--text) 80%,var(--muted));font-size:13px;line-height:1.45}
 .entry span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .entry:hover{background:var(--raised);color:var(--text)}
@@ -176,46 +207,73 @@ async function remove(){
 .history-empty{font-size:12px;line-height:1.8;padding:8px 10px}
 .history-foot{display:flex;align-items:center;gap:7px;font-size:11px;padding:10px 8px 2px;border-top:1px solid var(--line);margin-top:8px;flex-shrink:0}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex-shrink:0}.dot.live{background:var(--green)}
-.chat{display:flex;flex-direction:column;min-width:0;min-height:0}
-.feed{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 12px}
-.welcome{max-width:660px;min-height:100%;margin:0 auto;padding:24px 0 30px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.drawer-enter-active,.drawer-leave-active{transition:opacity .16s ease}
+.drawer-enter-active .history,.drawer-leave-active .history{transition:transform .2s ease}
+.drawer-enter-from,.drawer-leave-to{opacity:0}
+.drawer-enter-from .history,.drawer-leave-to .history{transform:translateX(-24px)}
+.welcome{max-width:760px;min-height:100%;margin:0 auto;padding:24px 0 30px;display:flex;flex-direction:column;justify-content:center;text-align:center}
 .welcome-logo img{filter:drop-shadow(0 0 22px #7455ed55)}
 .hero-title{font-size:clamp(28px,2.7vw,38px);font-weight:700;letter-spacing:-.8px;line-height:1.25;margin-top:14px}
 .welcome-context{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--muted);margin-top:12px}
-.welcome-brief{font-size:13px;line-height:1.8;max-width:560px;margin:12px auto 0}
+.welcome-brief{font-size:13px;line-height:1.8;max-width:620px;margin:12px auto 0}
 .recommend{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:32px;text-align:left}
 .recommend-label{font-size:12px;color:var(--muted);padding-left:2px}
 .suggest{border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 55%,transparent);border-radius:12px;padding:11px 16px;font-size:13px;line-height:1.5;color:color-mix(in srgb,var(--text) 88%,var(--muted));text-align:left;max-width:100%}
 .suggest:not(:disabled):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--panel));color:var(--lilac);transform:translateX(2px)}
-.thread{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:26px;padding:10px 4px 18px}
+.thread{width:100%;max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:28px;padding:14px 0 22px}
 .msg{display:flex;flex-direction:column;min-width:0}
 .msg.user{align-items:flex-end}
-.user-bubble{max-width:min(78%,640px);background:var(--raised);border:1px solid var(--line);border-radius:16px 16px 4px 16px;padding:9px 14px 11px}
+.user-bubble{max-width:min(72%,720px);background:var(--raised);border:1px solid var(--line);border-radius:16px 16px 4px 16px;padding:9px 14px 11px}
 .msg-meta{font-size:12px;color:var(--muted);margin-bottom:5px;line-height:1.4}
-.user-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:14px}
-.msg.assistant{padding:0 2px}
+.user-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.78;font-size:14.5px}
+.msg.assistant{padding:0}
+.msg.assistant .prose{font-size:15px;line-height:1.88}
 .msg-actions{display:flex;align-items:center;gap:14px;margin-top:8px}
 .streaming .prose{color:color-mix(in srgb,var(--text) 86%,var(--muted))}
-.composer-wrap{flex-shrink:0;max-width:860px;width:100%;margin:0 auto;padding-top:8px}
-.composer{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:13px 14px 10px 16px;box-shadow:0 12px 34px #00000038;transition:border-color .18s,box-shadow .18s}
-.composer:focus-within{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:0 12px 34px #00000038,0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
-.composer textarea{display:block;width:100%;min-height:48px;max-height:180px;padding:2px 2px 8px;border:0!important;background:transparent;font-size:14px;line-height:1.7;resize:none;outline:none}
+.composer-wrap{flex-shrink:0;width:100%;max-width:1120px;margin:0 auto;padding:8px 0 0}
+.composer{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid color-mix(in srgb,var(--line) 82%,transparent);border-radius:18px;padding:12px 13px 9px 16px;box-shadow:0 8px 26px #0000002e;transition:border-color .18s,box-shadow .18s;backdrop-filter:blur(8px)}
+.composer:focus-within{border-color:color-mix(in srgb,var(--accent) 48%,var(--line));box-shadow:0 8px 26px #00000030,0 0 0 3px color-mix(in srgb,var(--accent) 9%,transparent)}
+.composer textarea{display:block;width:100%;min-height:46px;max-height:170px;padding:2px 2px 8px;border:0!important;background:transparent;font-size:14.5px;line-height:1.72;resize:none;outline:none}
 .composer textarea:disabled{opacity:.7}
-.composer-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
-.chips select{height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:12px;color:color-mix(in srgb,var(--text) 82%,var(--muted));max-width:150px;cursor:pointer}
-.chips select.task{max-width:230px}
-.chips select:not(:disabled):hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.composer-bar{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.chips{display:flex;align-items:center;gap:2px;flex-wrap:wrap;min-width:0}
+.chips select{height:30px;padding:0 6px;border-radius:8px;border:1px solid transparent;background:transparent;font-size:12px;color:color-mix(in srgb,var(--text) 78%,var(--muted));max-width:150px;cursor:pointer}
+.chips select option{background:var(--panel);color:var(--text)}
+.chips select:hover{background:var(--raised)}
+.chips select:focus-visible{outline:1px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:1px}
+.chips select.task{max-width:260px;color:var(--lilac);background:color-mix(in srgb,var(--accent) 9%,transparent);padding:0 8px}
 .chips select:disabled{opacity:.55;cursor:not-allowed}
-.toggle-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
-.toggle-chip input{width:13px;height:13px;margin:0}
-.toggle-chip.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--lilac);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.toggle-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:1px solid transparent;border-radius:8px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+.toggle-chip:hover{background:var(--raised)}
+.toggle-chip input{width:13px;height:13px;margin:0;accent-color:var(--accent)}
+.toggle-chip.on{color:var(--lilac);background:color-mix(in srgb,var(--accent) 11%,transparent)}
 .send-area{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0}
-.send-btn{height:36px;min-height:36px;padding:0 16px;border-radius:999px;gap:6px;font-size:13px}
+.send-btn{height:36px;min-height:36px;padding:0 18px;border-radius:999px;gap:6px;font-size:13px}
 .stop-btn{height:36px;min-height:36px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--text)}
 .stop-btn:hover{border-color:color-mix(in srgb,var(--red) 55%,var(--line));color:var(--red)}
-.composer-foot{font-size:11px;text-align:center;margin-top:9px;line-height:1.6}
-@media(max-width:1050px){.layout{grid-template-columns:200px minmax(0,1fr)}.chips select.task{max-width:190px}}
-@media(max-width:800px){.mentor-page{height:auto;overflow:visible}.layout{display:flex;flex-direction:column;height:auto;flex:none;overflow:visible}.history{flex-direction:row;align-items:center;padding:9px;gap:8px;overflow:hidden}.new-chat{width:auto;height:36px;flex-shrink:0}.history-label,.history-foot,.history-empty{display:none}.history-list{flex-direction:row;gap:6px;overflow-x:auto;flex:1;min-width:0}.entry{width:auto;max-width:160px;flex-shrink:0;white-space:nowrap;padding:8px 11px}.chat{height:min(720px,calc(100dvh - 190px));min-height:520px}.welcome{padding:18px 0}}
-@media(max-width:560px){.thread{padding:6px 0 14px}.user-bubble{max-width:90%}.composer{padding:11px 11px 9px}.chips select{max-width:130px}.chips select.task{max-width:150px}.hero-title{font-size:27px}.composer-foot{font-size:10px}}
+.composer-foot{font-size:11px;text-align:center;margin-top:7px;line-height:1.55;color:color-mix(in srgb,var(--muted) 86%,transparent)}
+@media(max-width:1050px){.chips select.task{max-width:200px}}
+@media(max-width:800px){
+ .mentor-page{height:auto;min-height:100%;overflow:visible;gap:8px}
+ .mentor-top{padding:0}
+ .layout{display:flex;flex-direction:column;height:auto;flex:none;overflow:visible}
+ .history-layer{position:fixed;inset:0;z-index:60}
+ .history{height:100dvh}
+ .chat{height:min(740px,calc(100dvh - 170px));min-height:520px}
+ .welcome{padding:18px 0}
+}
+@media(max-width:640px){
+ .mentor-top{align-items:flex-start;flex-wrap:wrap}
+ .top-title h1{font-size:17px}
+ .top-btn{padding:6px 7px}
+}
+@media(max-width:560px){
+ .thread{gap:22px;padding:8px 0 16px}
+ .user-bubble{max-width:90%}
+ .composer{padding:11px 11px 9px}
+ .chips select{max-width:120px}
+ .chips select.task{max-width:160px}
+ .hero-title{font-size:27px}
+ .composer-foot{font-size:10px}
+}
 </style>
