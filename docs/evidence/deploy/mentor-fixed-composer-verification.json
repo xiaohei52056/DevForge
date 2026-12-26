@@ -1,0 +1,171 @@
+{
+  "started_at": "2026-12-26T07:26:49.691Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "viewports": [
+    {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "mainClientHeight": 834,
+      "mainScrollHeight": 834,
+      "mainOverflowPx": 0,
+      "mainOverflowY": "hidden",
+      "pageOverflowPx": 0,
+      "layoutOverflowPx": 0,
+      "layoutOverflowY": "hidden",
+      "historyOverflowPx": 0,
+      "feedClientHeight": 575,
+      "feedScrollHeight": 3931,
+      "feedScrollable": true,
+      "feedAtBottomOnOpenPx": 0,
+      "threadHeight": 3915,
+      "composer": {
+        "top": 735,
+        "bottom": 853,
+        "left": 525,
+        "right": 1385,
+        "height": 119
+      },
+      "composerAfterFeedScroll": {
+        "top": 735,
+        "bottom": 853,
+        "left": 525,
+        "right": 1385,
+        "height": 119
+      },
+      "composerStaysFixed": true,
+      "composerVisibleInViewport": true,
+      "composerBelowFeed": true,
+      "composerHeight": 119,
+      "feedBottom": 727,
+      "wrap": {
+        "top": 727,
+        "bottom": 880,
+        "left": 525,
+        "right": 1385,
+        "height": 153
+      },
+      "noOuterScroll": true,
+      "noHorizontalScroll": true,
+      "windowScrollY": 0,
+      "viewportLabel": "1440x900",
+      "ok": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 650
+      },
+      "mainClientHeight": 584,
+      "mainScrollHeight": 584,
+      "mainOverflowPx": 0,
+      "mainOverflowY": "hidden",
+      "pageOverflowPx": 0,
+      "layoutOverflowPx": 0,
+      "layoutOverflowY": "hidden",
+      "historyOverflowPx": 0,
+      "feedClientHeight": 325,
+      "feedScrollHeight": 3931,
+      "feedScrollable": true,
+      "feedAtBottomOnOpenPx": 0,
+      "threadHeight": 3915,
+      "composer": {
+        "top": 485,
+        "bottom": 603,
+        "left": 501,
+        "right": 1335,
+        "height": 119
+      },
+      "composerAfterFeedScroll": {
+        "top": 485,
+        "bottom": 603,
+        "left": 501,
+        "right": 1335,
+        "height": 119
+      },
+      "composerStaysFixed": true,
+      "composerVisibleInViewport": true,
+      "composerBelowFeed": true,
+      "composerHeight": 119,
+      "feedBottom": 477,
+      "wrap": {
+        "top": 477,
+        "bottom": 630,
+        "left": 501,
+        "right": 1335,
+        "height": 153
+      },
+      "noOuterScroll": true,
+      "noHorizontalScroll": true,
+      "windowScrollY": 0,
+      "viewportLabel": "1366x650",
+      "ok": true
+    },
+    {
+      "viewport": {
+        "w": 1280,
+        "h": 720
+      },
+      "mainClientHeight": 654,
+      "mainScrollHeight": 654,
+      "mainOverflowPx": 0,
+      "mainOverflowY": "hidden",
+      "pageOverflowPx": 0,
+      "layoutOverflowPx": 0,
+      "layoutOverflowY": "hidden",
+      "historyOverflowPx": 0,
+      "feedClientHeight": 353,
+      "feedScrollHeight": 3931,
+      "feedScrollable": true,
+      "feedAtBottomOnOpenPx": 0,
+      "threadHeight": 3915,
+      "composer": {
+        "top": 513,
+        "bottom": 673,
+        "left": 501,
+        "right": 1249,
+        "height": 161
+      },
+      "composerAfterFeedScroll": {
+        "top": 513,
+        "bottom": 673,
+        "left": 501,
+        "right": 1249,
+        "height": 161
+      },
+      "composerStaysFixed": true,
+      "composerVisibleInViewport": true,
+      "composerBelowFeed": true,
+      "composerHeight": 161,
+      "feedBottom": 505,
+      "wrap": {
+        "top": 505,
+        "bottom": 700,
+        "left": 501,
+        "right": 1249,
+        "height": 195
+      },
+      "noOuterScroll": true,
+      "noHorizontalScroll": true,
+      "windowScrollY": 0,
+      "viewportLabel": "1280x720",
+      "ok": true
+    }
+  ],
+  "existingChatsBefore": 1,
+  "injected": true,
+  "homePageNotLocked": {
+    "mainOverflowY": "auto",
+    "mainClientHeight": 584,
+    "mainScrollHeight": 1092
+  },
+  "cleanup": {
+    "restoreStatus": 200,
+    "existingChatsAfter": 1,
+    "restoredExactly": true
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "ok": true
+}

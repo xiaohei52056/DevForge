@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref,nextTick,watch} from 'vue'
+import {computed,ref,nextTick,watch,onMounted} from 'vue'
 import {Plus,Send,Trash2,Bookmark,Square,Brain,Settings2} from 'lucide-vue-next'
 import {roles} from './incidents'
 import {useForge,markdown,uid,created,plusDays,api,apiUrl,base} from '../store'
@@ -19,6 +19,7 @@ function open(id=''){
  selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;draft.value='';hint.value=0;scroll()
 }
 watch(()=>f.param,id=>open(id))
+onMounted(scroll)
 function local(q:string){
  const t=task.value
  const match=f.tasks.find(x=>q.includes(x.id)||q.includes(x.title))||f.tasks.find(x=>x.skills.some((k:string)=>k.length>2&&q.includes(k)))||t
@@ -85,7 +86,7 @@ async function remove(){
 }
 </script>
 <template>
-<div class="page">
+<div class="page mentor-page">
  <div class="page-head">
   <h1>AI 私人导师</h1>
   <div class="row">
@@ -159,7 +160,9 @@ async function remove(){
 </div>
 </template>
 <style scoped>
-.layout{display:grid;grid-template-columns:236px minmax(0,1fr);gap:16px;height:max(560px,calc(100dvh - 232px))}
+.mentor-page{height:100%;min-height:0;overflow:hidden}
+.mentor-page .page-head{flex-shrink:0}
+.layout{display:grid;grid-template-columns:236px minmax(0,1fr);gap:16px;flex:1;min-height:0;overflow:hidden}
 .history{display:flex;flex-direction:column;min-width:0;min-height:0;background:color-mix(in srgb,var(--panel) 72%,transparent);border:1px solid var(--line);border-radius:18px;padding:14px 12px 12px}
 .new-chat{display:flex;align-items:center;gap:10px;width:100%;height:42px;padding:0 12px;border-radius:11px;background:var(--raised);border:1px solid transparent;font-size:13px;font-weight:500;text-align:left;flex-shrink:0}
 .new-chat svg{width:17px;height:17px;color:var(--lilac)}
@@ -213,6 +216,6 @@ async function remove(){
 .stop-btn:hover{border-color:color-mix(in srgb,var(--red) 55%,var(--line));color:var(--red)}
 .composer-foot{font-size:11px;text-align:center;margin-top:9px;line-height:1.6}
 @media(max-width:1050px){.layout{grid-template-columns:200px minmax(0,1fr)}.chips select.task{max-width:190px}}
-@media(max-width:800px){.layout{display:flex;flex-direction:column;height:auto}.history{flex-direction:row;align-items:center;padding:9px;gap:8px;overflow:hidden}.new-chat{width:auto;height:36px;flex-shrink:0}.history-label,.history-foot,.history-empty{display:none}.history-list{flex-direction:row;gap:6px;overflow-x:auto;flex:1;min-width:0}.entry{width:auto;max-width:160px;flex-shrink:0;white-space:nowrap;padding:8px 11px}.chat{height:min(720px,calc(100dvh - 190px));min-height:520px}.welcome{padding:18px 0}}
+@media(max-width:800px){.mentor-page{height:auto;overflow:visible}.layout{display:flex;flex-direction:column;height:auto;flex:none;overflow:visible}.history{flex-direction:row;align-items:center;padding:9px;gap:8px;overflow:hidden}.new-chat{width:auto;height:36px;flex-shrink:0}.history-label,.history-foot,.history-empty{display:none}.history-list{flex-direction:row;gap:6px;overflow-x:auto;flex:1;min-width:0}.entry{width:auto;max-width:160px;flex-shrink:0;white-space:nowrap;padding:8px 11px}.chat{height:min(720px,calc(100dvh - 190px));min-height:520px}.welcome{padding:18px 0}}
 @media(max-width:560px){.thread{padding:6px 0 14px}.user-bubble{max-width:90%}.composer{padding:11px 11px 9px}.chips select{max-width:130px}.chips select.task{max-width:150px}.hero-title{font-size:27px}.composer-foot{font-size:10px}}
 </style>
