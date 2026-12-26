@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-26T06:58:09.857Z",
+  "started_at": "2026-12-26T07:17:32.535Z",
   "url": "http://134.175.132.41/DevForge/",
   "auth_flow": {
     "login_visible": true,
@@ -64,7 +64,7 @@
   "workbench": {
     "hash": "#workbench",
     "heading": "今日工作台",
-    "textLen": 1202
+    "textLen": 1203
   },
   "settingsApiBadge": "环境变量管理",
   "apiCalls": [
@@ -132,8 +132,8 @@
         "status": 304
       },
       {
-        "phase": "logout",
-        "url": "/DevForge/assets/index-CJuHyjwj.js",
+        "phase": "after-logout-reload",
+        "url": "/DevForge/assets/index-BYdmkB5m.js",
         "status": 304
       }
     ]

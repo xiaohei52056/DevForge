@@ -1,0 +1,49 @@
+{
+  "started_at": "2026-12-26T07:16:35.268Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "existingChatsBefore": 1,
+  "pageHeading": "AI 私人导师",
+  "welcome": {
+    "heroText": "有什么我能帮你的吗？",
+    "context": "技术导师 A01 · 接手并分析考易通工程",
+    "suggestions": [
+      "我该从哪里开始？",
+      "讲解核心原理和常见错误",
+      "需要提交哪些验收证据？"
+    ],
+    "historyNewButton": true,
+    "composerVisible": true,
+    "mainOverflowPx": 0,
+    "layoutHeight": 668,
+    "noHorizontalScroll": true
+  },
+  "chat": {
+    "welcomeGone": true,
+    "userText": "我该从哪里开始？",
+    "assistantRendered": true,
+    "actionButtons": [
+      "保存笔记",
+      "加入记忆"
+    ],
+    "historyCount": 2,
+    "activeEntry": "我该从哪里开始？",
+    "controlsInsideComposer": true,
+    "controlsCount": 6,
+    "composerBottomVisible": true,
+    "mainOverflowPx": 0,
+    "feedScrollable": false,
+    "threadMaxWidth": 820,
+    "noHorizontalScroll": true
+  },
+  "chatPayloadPrompt": "我该从哪里开始？",
+  "cleanup": {
+    "welcomeBack": true,
+    "historyCount": 1,
+    "restoreStatus": 200,
+    "existingChatsAfter": 1
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "ok": true
+}

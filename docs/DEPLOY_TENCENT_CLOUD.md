@@ -96,6 +96,13 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
 - **修复**：`uid()` 改为优先 `crypto.randomUUID()`，否则使用 `crypto.getRandomValues()` 生成并设置 UUID v4 版本/变体位，再不行退回 `Math.random()`；`tests/uid.test.ts` 新增 3 项覆盖。`Mentor.vue` 把会话 id 与消息构造移入 `try`，`finally` 统一复位 `busy`/清空 `controller`；模板改为 `@click="stop"`，内部 `controller?.abort()`，并在 `finally` 仅在仍是当前 controller 时置空，避免误伤后续请求。
 - **验证**：`npm test` 22/22、`npm run build`、公网 27/27、登录浏览器验收通过；`verify_mentor_stop.js` 在公网 HTTP（非安全上下文）下拦截 `/api/chat` 模拟慢响应后点击「停止」：提示「已停止回复」、输入草稿恢复、按钮回到「发送」、无 abort/未定义报错、控制台/页面错误 0、不消耗 DeepSeek 额度。证据：`docs/evidence/deploy/mentor-stop-verification.json`、`devforge-mentor-stop.png`。
 
+### 2026-12-26 AI 私人导师页改版（仅此页，保留现有紫色主题）
+
+- **范围**：只重做 `src/pages/Mentor.vue`，其他页面、全局侧栏/顶栏与路由均未改动；配色继续沿用现有深紫主题。
+- **布局（参考豆包对话页）**：左侧轻量历史会话栏（「新建对话」+ 会话列表 + DeepSeek 连接状态）；右侧为对话主区——空会话时居中显示大标题「有什么我能帮你的吗？」、当前导师/任务上下文与「为你推荐」问题胶囊；有消息时用户气泡靠右、导师回复平铺展示；底部为大圆角输入框 + 胶囊工具条，收拢了导师角色、指导模式、任务上下文、分级提示、DeepSeek 开关以及发送/停止按钮。
+- **交互**：点击推荐问题会直接发送；历史会话切换/删除、保存笔记、加入记忆、长期记忆入口、离线本地课程检索、SSE 流式输出、停止回复与草稿恢复全部保留。
+- **验证**：`npm test` 22/22、`npm run build`、公网 27/27、登录浏览器验收通过；`verify_mentor_layout.js` 在 1440×900 下确认欢迎页与对话页正常渲染、6 个底部控件全部位于输入框内、主区域无溢出且无横向滚动、推荐问题点击直接发送并渲染回复、测试会话已删除并恢复原始会话列表；`verify_mentor_stop.js` 复测通过。证据：`docs/evidence/deploy/mentor-redesign-verification.json`、`devforge-mentor-redesign-welcome.png`、`devforge-mentor-redesign-chat.png`。
+
 ## 6. 常用运维命令（在服务器 root 下执行）
 
 ```bash
