@@ -175,6 +175,24 @@ def test_memory_redaction_and_private_mode():
         assert secret not in str(public) and secret not in str(private)
 
 
+def test_role_mode_and_hint_guides_change_system_prompt():
+    cfg = db.get("settings")
+    def system(**kwargs):
+        return ai.context(ai.Query(prompt="如何排查慢查询？", **kwargs), cfg)[0]["content"]
+    role_prompts = {role: system(role=role) for role in ai.ROLE_GUIDES}
+    assert len(set(role_prompts.values())) == len(ai.ROLE_GUIDES)
+    assert "原理讲解与专项辅导" in role_prompts["技术导师"]
+    assert "结对编程与代码审查" in role_prompts["高级工程师"]
+    assert "追问式面试" in role_prompts["面试官"]
+    mode_prompts = {mode: system(mode=mode) for mode in ai.MODE_GUIDES}
+    assert len(set(mode_prompts.values())) == len(ai.MODE_GUIDES)
+    assert "苏格拉底式" not in mode_prompts["教学"]
+    assert "苏格拉底式" in mode_prompts["引导"] and "不直接给完整答案" in mode_prompts["引导"]
+    assert "企业交付标准" in mode_prompts["工作"]
+    assert "分级提示：3 级" in system(hint=3)
+    assert "若角色习惯与指导模式冲突，以指导模式为准" in system(role="面试官", mode="工作")
+
+
 def mock_provider(monkeypatch, lines, status=200):
     """Substitute the async client before any host lookup or network request."""
     calls = []

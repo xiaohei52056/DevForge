@@ -6,7 +6,9 @@ import {useForge,markdown,uid,created,plusDays,api,apiUrl,base} from '../store'
 const f=useForge(),s=f.s
 const selected=ref(f.param||(!f.prompt?s.chats[0]?.id:'')||'')
 const chat=computed(()=>s.chats.find((c:any)=>c.id===selected.value))
-const role=ref(f.prompt?f.role:chat.value?.role||'技术导师'),mode=ref('教学'),hint=ref(0)
+const modeNotes:any={教学:'原理讲解、例子与检查题',引导:'先提问定位卡点，每次只推进一小步',工作:'结论、步骤、验收标准与证据'}
+const roleDuty=computed(()=>roles.find(r=>r.name===role.value)?.duty||'')
+const role=ref(f.prompt?f.role:chat.value?.role||'技术导师'),mode=ref(chat.value?.mode||'教学'),hint=ref(chat.value?.hint||0)
 const taskId=ref(chat.value?.taskId||f.task.id)
 const task=computed(()=>f.tasks.find(t=>t.id===taskId.value)||f.task)
 const draft=ref(f.prompt),busy=ref(false),live=ref(''),feed=ref<HTMLElement>(),cloud=ref(s.configured),historyOpen=ref(false)
@@ -16,7 +18,7 @@ function stop(){controller?.abort()}
 function scroll(){nextTick(()=>{if(feed.value)feed.value.scrollTop=feed.value.scrollHeight})}
 function open(id=''){
  if(busy.value)return
- selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;draft.value='';hint.value=0;historyOpen.value=false;scroll()
+ selected.value=id;role.value=chat.value?.role||'技术导师';taskId.value=chat.value?.taskId||f.task.id;mode.value=chat.value?.mode||'教学';hint.value=chat.value?.hint||0;draft.value='';historyOpen.value=false;scroll()
 }
 function newChat(){open()}
 function onKey(e:KeyboardEvent){if(e.key==='Escape')historyOpen.value=false}
@@ -44,7 +46,7 @@ async function send(){
  try{
   id=selected.value||uid()
   history=chat.value?.messages||[]
-  c={id,role:role.value,taskId:task.value.id,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value}]}
+  c={id,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,title:chat.value?.title||text.slice(0,28),created:created(),messages:[...history,{role:'user',content:text,hint:hint.value}]}
   await persist();selected.value=id;scroll()
   if(cloud.value){
    const res=await fetch(apiUrl('/api/chat'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text,role:role.value,taskId:task.value.id,mode:mode.value,hint:hint.value,history:history.slice(-12),pro:['高级工程师','技术负责人'].includes(role.value)}),signal:ctrl.signal})
@@ -64,7 +66,7 @@ async function send(){
    }
    if(!done)throw Error('回复中断，请重试')
   }else live.value=local(text)
-  c.messages.push({role:'assistant',content:live.value,source:cloud.value?role.value+' · DeepSeek':'本地课程检索'})
+  c.messages.push({role:'assistant',content:live.value,source:cloud.value?role.value+' · '+mode.value+'模式 · DeepSeek':'本地课程检索'})
   await persist()
   if(cloud.value)s.usage=(await api('/api/state')).usage
  }catch(e:any){
@@ -147,18 +149,18 @@ async function remove(){
       </article>
      </template>
      <article v-if="busy" class="msg assistant streaming">
-      <div class="msg-meta">{{cloud?role+' · DeepSeek':'课程助手'}}</div>
+      <div class="msg-meta">{{cloud?role+' · '+mode+'模式 · DeepSeek':'课程助手'}}</div>
       <div class="prose" v-html="markdown(live||'正在整理回复…')"></div>
      </article>
     </div>
    </div>
    <div class="composer-wrap">
     <div class="composer">
-     <textarea v-model="draft" :disabled="busy" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();send()}}" placeholder="发消息…（Shift + Enter 换行）" aria-label="发送消息"></textarea>
+     <textarea v-model="draft" :disabled="busy" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();send()}}" :placeholder="cloud?'向'+role+'提问…（Shift + Enter 换行）':'发消息…（Shift + Enter 换行）'" aria-label="发送消息"></textarea>
      <div class="composer-bar">
       <div class="chips">
-       <select v-model="role" :disabled="busy||!cloud" aria-label="导师角色" title="导师角色"><option v-for="r in roles" :key="r.name">{{r.name}}</option></select>
-       <select v-model="mode" aria-label="指导模式" title="指导模式"><option v-for="m in ['教学','引导','工作']" :key="m" :value="m">{{m}}模式</option></select>
+       <select v-model="role" :disabled="busy||!cloud" aria-label="导师角色" :title="role+'：'+roleDuty"><option v-for="r in roles" :key="r.name">{{r.name}}</option></select>
+       <select v-model="mode" aria-label="指导模式" :title="'当前模式：'+mode+'模式 - '+modeNotes[mode]"><option v-for="m in ['教学','引导','工作']" :key="m" :value="m">{{m}}模式</option></select>
        <select v-model="taskId" class="task" aria-label="任务上下文" title="任务上下文"><option v-for="t in f.tasks" :key="t.id" :value="t.id">{{t.id}} · {{t.title}}</option></select>
        <select v-model="hint" aria-label="分级提示" title="分级提示"><option v-for="(v,i) in ['自动指导','1 · 方向','2 · 原理','3 · 关键代码','4 · 完整讲解']" :key="v" :value="i">{{v}}</option></select>
        <label class="toggle-chip" :class="{on:cloud}" title="使用 DeepSeek 在线回答"><input type="checkbox" :disabled="!s.configured||busy" v-model="cloud"><span>DeepSeek</span></label>
@@ -169,7 +171,7 @@ async function remove(){
       </div>
      </div>
     </div>
-    <p class="composer-foot muted">{{cloud?'将提问、近期对话、课程和已启用的记忆发送至 DeepSeek，请先移除敏感信息。':'离线模式按任务和关键词展示内置讲义，配置 DeepSeek 后可进行自由问答。'}}</p>
+    <p class="composer-foot muted">{{cloud?role+' · '+roleDuty+' ｜ '+mode+'模式 · '+modeNotes[mode]+' ｜ 对话将发送至 DeepSeek，请先移除敏感信息。':'离线模式按任务和关键词展示内置讲义，配置 DeepSeek 后可进行自由问答。'}}</p>
    </div>
   </section>
  </div>

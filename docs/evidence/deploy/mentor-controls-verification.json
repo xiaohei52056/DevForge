@@ -1,0 +1,40 @@
+{
+  "started_at": "2026-12-26T11:21:10.559Z",
+  "url": "http://134.175.132.41/DevForge/",
+  "controls_before_send": {
+    "role": "面试官",
+    "mode": "引导",
+    "placeholder": "向面试官提问…（Shift + Enter 换行）",
+    "foot": "面试官 · 项目答辩 · 招聘面试 ｜ 引导模式 · 先提问定位卡点，每次只推进一小步 ｜ 对话将发送至 DeepSeek，请先移除敏感信息。",
+    "roleTitle": "面试官：项目答辩 · 招聘面试",
+    "modeTitle": "当前模式：引导模式 - 先提问定位卡点，每次只推进一小步",
+    "welcomeTag": "面试官"
+  },
+  "payload": {
+    "role": "面试官",
+    "mode": "引导",
+    "hint": 0,
+    "prompt": "帮我准备项目答辩"
+  },
+  "after_send": {
+    "meta": "面试官 · 引导模式 · DeepSeek",
+    "userText": "帮我准备项目答辩",
+    "assistantText": "先确认两个问题：你打算重点讲哪一段经历？你希望面试官记住你的哪项能力？",
+    "foot": "面试官 · 项目答辩 · 招聘面试 ｜ 引导模式 · 先提问定位卡点，每次只推进一小步 ｜ 对话将发送至 DeepSeek，请先移除敏感信息。"
+  },
+  "after_reload": {
+    "role": "面试官",
+    "mode": "引导",
+    "meta": "面试官 · 引导模式 · DeepSeek",
+    "foot": "面试官 · 项目答辩 · 招聘面试 ｜ 引导模式 · 先提问定位卡点，每次只推进一小步 ｜ 对话将发送至 DeepSeek，请先移除敏感信息。"
+  },
+  "cleanup": {
+    "restoreStatus": 200,
+    "beforeChats": 1,
+    "afterChats": 1
+  },
+  "ok": true,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": []
+}

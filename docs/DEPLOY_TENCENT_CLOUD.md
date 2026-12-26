@@ -113,6 +113,14 @@ devforge-app（devforge-app:local，python:3.12-slim + uvicorn，1 worker）
   - 底部输入区弱化外框和阴影，角色/模式/任务/提示/DeepSeek 改为无边框轻量工具条，输入框与聊天正文同宽且仍固定底部，只滚动消息区。
 - **验证**：`npm test` 22/22、`npm run build` 通过；浏览器脚本 `verify_mentor_wide.js` 在 1440×900、1366×768、1280×720 三视口 `ok=true`（无横向/外层滚动、输入框滚动前后位置不变、历史抽屉开关与 Esc、输入控件全部在输入框内、发送按钮禁用/启用正常）；`verify_mentor_stop.js` 回归通过；公网验收 27/27。证据：`docs/evidence/deploy/mentor-wide-verification.json`、`devforge-mentor-wide-chat.png`、`devforge-mentor-wide-welcome.png`、`devforge-mentor-history-drawer.png`、`devforge-mentor-wide-1366.png`。
 
+### 2026-12-26 AI 私人导师角色与指导模式策略升级
+
+- **问题**：原实现只把角色名称拼进 system prompt，教学模式/引导模式/工作模式各只有一句描述，导致切换 8 个角色和 3 个模式后回复风格差别不明显，前端也看不到职责说明。
+- **后端（`backend/ai.py`）**：新增 `ROLE_GUIDES`（8 个角色的职责与回答规则，如面试官一次追问 1–2 问、测试工程师按复现/预期/回归输出、高级工程师直接到文件/函数/行级与最小修改）、`MODE_GUIDES`（教学=结论+原理+例子+检查题；引导=苏格拉底式只问 1–2 个问题、等回答后再提示；工作=结论+步骤+产出物+验收证据+回滚）和 5 级 `HINT_GUIDES`；明确优先级：分级提示控制详略，角色习惯与模式冲突时以模式为准；保留防注入、隐私脱敏、不得声称已执行等约束。
+- **前端（`src/pages/Mentor.vue`）**：输入框占位提示随角色变化（如「向面试官提问…」）；输入框下方显示「当前角色 · 职责 ｜ 当前模式 · 行为说明」；回复元信息标注「角色 · 模式 · DeepSeek」；对话记录保存并恢复 `mode` 与 `hint`，刷新页面后不丢失。
+- **验证**：`pytest -q` 77 passed（新增 `test_role_mode_and_hint_guides_change_system_prompt` 校验 8 角色、3 模式、提示级别生成不同 system prompt；本机测试需先把 `D:\Git\cmd` 加入 PATH）；前端 `npm test` 22/22、`npm run build` 通过；公网真实调用 `verify_mentor_roles.py` `ok=true`（同一问题「列表分页查询变慢，应该怎么排查？」：技术导师/教学 941 字完整讲解；技术导师/引导 203 字仅追问；高级工程师/工作 1743 字含结论、排查步骤、SQL 代码块；测试工程师/工作 2537 字含复现、预期/实际、用例与回归口径）；浏览器 `verify_mentor_controls.js` `ok=true`（选择面试官+引导后占位、底部说明、发送 payload、回复元信息均正确，刷新后角色/模式保留，测试会话已清理）；宽屏布局 `verify_mentor_wide.js` 复跑通过、公网验收 27/27。证据：`mentor-roles-verification.json`、`mentor-controls-verification.json`、`devforge-mentor-controls.png`。
+- **部署备份**：前端旧目录备份于 `/opt/devforge/backup/mentor-roles-20261226/web`；旧版 `backend/ai.py` 可用 Git 提交 `b121f1e` 回滚。
+
 ### 2026-12-26 项目中心：GitHub 源码同步（替代本机桥接）
 
 - **背景**：原方案由用户电脑上的本机桥接（`backend/bridge.py` + Windows 计划任务）读取 `D:\vibe coding\EasyExam`，每次只能在运行桥接的电脑上查看。现改为云服务器直接从 GitHub 拉取源码，任意设备打开公网页面都能访问并手动刷新。

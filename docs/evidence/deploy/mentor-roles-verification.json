@@ -1,0 +1,74 @@
+{
+  "checked_at": "2026-12-26T19:20:26",
+  "url": "http://134.175.132.41/DevForge/",
+  "prompt": "列表分页查询变慢，应该怎么排查？",
+  "cases": [
+    {
+      "role": "技术导师",
+      "mode": "教学",
+      "status": 200,
+      "error": null,
+      "chars": 941,
+      "questions": 1,
+      "has_code_block": false,
+      "headings": [],
+      "preview": "一句话结论：**先别急着改SQL，先把\"慢在哪一层\"定位清楚**——是数据库本身慢、是网络/连接慢、还是应用层在重复查或数据量炸了。分页慢的排查顺序应是：日志和耗时 → SQL执行计划 → 数据量与索引 → 应用层代码。\n\n为什么这么讲：分页变慢是个\"症状\"，可能是五种完全不同的病因，如果一上来就加索引或改SQL，很可能改错方向。你作为新人，最该练的第一步是**学会用证据说话**，而不是凭感觉猜。\n\n常见的几类病因，按排查顺序：\n\n1. **先拿到证据（定位层次）**\n   - 在接口打点或看日志，区分耗时是在应用层还是数据库层。例如 Spring Boot 里查一下 SQL 执行耗时，或用 MySQL 慢查询日志。\n   - 如果总接口耗时 2s、SQL 只占 50ms，问题在应用层（比如循环里查 N+1）。\n\n2. **看 SQL 和执行计划**\n   - `EXPLAIN` 看 `type`、`key`、`rows`、`E"
+    },
+    {
+      "role": "技术导师",
+      "mode": "引导",
+      "status": 200,
+      "error": null,
+      "chars": 203,
+      "questions": 4,
+      "has_code_block": false,
+      "headings": [],
+      "preview": "先不急着给排查清单。我想先确认你的卡点在哪，问两个问题：\n\n1. 你说的“变慢”，是从哪个现象发现的——接口响应时间变长、页面转圈久，还是数据库里那条 SQL 耗时高？有没有具体数字，比如从 200ms 变成 2s？\n2. 这条 SQL 是列表分页查询，它现在大概怎么写：`limit offset` 还是别的？涉及几张表、有没有 `join` 或排序字段？\n\n你先回答这两点，我再给你一条最小方向的提示。"
+    },
+    {
+      "role": "高级工程师",
+      "mode": "工作",
+      "status": 200,
+      "error": null,
+      "chars": 1743,
+      "questions": 0,
+      "has_code_block": true,
+      "headings": [
+        "## 结论",
+        "## 排查步骤（按顺序，成本从低到高）",
+        "**1. 复现并量化**",
+        "**2. 抓慢 SQL，看执行计划**",
+        "**3. 逐项对号入座**"
+      ],
+      "preview": "## 结论\n\n先定位慢在哪一段：**SQL 本身慢 / 缺索引 / 深分页 / 数据量膨胀 / 接口 N+1 调用**。别一上来改代码，先拿证据。\n\n## 排查步骤（按顺序，成本从低到高）\n\n**1. 复现并量化**\n- 记录接口耗时：Spring Boot 加 `logging.level.你的mapper包: DEBUG`，或开 p6spy 打印真实 SQL + 耗时。\n- 明确是**只有大页码慢**，还是**第 1 页也慢**。这两类根因完全不同：\n  - 第 1 页也慢 → 条件/索引/数据量问题。\n  - 只有深分页慢 → `LIMIT 100000, 20` 扫描丢弃问题。\n\n**2. 抓慢 SQL，看执行计划**\n```sql\nEXPLAIN SELECT ... FROM t WHERE ... ORDER BY create_time DESC LIMIT 100000, 20;\n```\n重点看：`type`（"
+    },
+    {
+      "role": "测试工程师",
+      "mode": "工作",
+      "status": 200,
+      "error": null,
+      "chars": 2537,
+      "questions": 1,
+      "has_code_block": false,
+      "headings": [
+        "# 列表分页查询变慢：排查方案（考易通工程视角）",
+        "## 一、先定位：耗时到底花在哪一段",
+        "**做法**：在 Service 层分别打印 `System.nanoTime(",
+        "## 二、逐项排查清单（按命中概率排序）",
+        "### 1. COUNT 查询慢（最常见）"
+      ],
+      "preview": "# 列表分页查询变慢：排查方案（考易通工程视角）\n\n先给结论：**分页慢通常不是“分页本身”慢，而是慢在总记录数统计、深分页偏移、缺索引、大字段回表、以及排序无索引这五处中的一处或几处。** 先定位是哪一段耗时，再改。下面给可直接执行的排查路径和验证标准。\n\n## 一、先定位：耗时到底花在哪一段\n\n需要你在本地执行。分页接口一次请求实际包含三段，要分开计时，不要只看接口总耗时：\n\n| 段 | 内容 | 典型耗时占比 |\n|---|---|---|\n| A | `COUNT(*)` 总数统计 | 常占 60%+ |\n| B | 主查询 `LIMIT offset, size` | 深分页时飙升 |\n| C | 关联字段回填/序列化（如列表里拼组织名、附件名） | 常被忽略 |\n\n**做法**：在 Service 层分别打印 `System.nanoTime()` 包裹 COUNT、主查询、返回组装；或打开 MyBatis SQL "
+    }
+  ],
+  "checks": {
+    "all_http_ok": true,
+    "all_nonempty": true,
+    "teaching_vs_guiding_distinct": true,
+    "guiding_asks_questions": true,
+    "guiding_shorter_than_teaching": true,
+    "engineer_vs_tester_distinct": true,
+    "engineer_engineering_detail": true,
+    "tester_repro_and_regression": true
+  },
+  "ok": true
+}
