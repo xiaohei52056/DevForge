@@ -85,19 +85,30 @@ async function respond(i: Incident) {
   if (pendingOnly.value) pendingOnly.value = false
   f.toast('模拟回复已保存', 'success')
 }
+function eventLesson(i: Incident) {
+  const checks = (i.checks?.length ? i.checks : advice.value).map((c, n) => `${n + 1}. ${c}`).join('\n')
+  return [
+    '### 事件背景', '', i.text, '',
+    '### 怎么处理', '',
+    '这是一条来自「' + i.role + '」的模拟工作消息。把它当成真实任务：先判断优先级和影响范围，再说明你的排查步骤和需要的证据，最后写清什么时候、用什么方式向对方同步结果。', '',
+    '### 动手清单', '', checks, '',
+    '### 交付方式', '',
+    '按上面的清单实际走一遍后，到「提交验收」写下处理思路与验证证据，再独立完成答辩。',
+  ].join('\n')
+}
 async function assign(i: Incident) {
   if (i.trainingId) return f.go('workbench', i.trainingId)
   busy.value = true
   try {
     const id = await f.addTask({
       title: '事件处置 · ' + i.title, brief: i.text, project: contextTask.value?.project,
-      steps: advice.value, criteria: ['说明优先级和影响范围', '提交处理证据与回归验证记录', '说明如何与报告人同步结果'],
+      lesson: eventLesson(i), steps: advice.value, criteria: ['说明优先级和影响范围', '提交处理证据与回归验证记录', '说明如何与报告人同步结果'],
       question: '哪些信号能证明问题已解决？如果方案无效，你会如何调整？',
       minutes: 60, skills: ['需求分析', i.category === '沟通' ? '技术表达' : '故障排查'],
       keywords: ['影响','优先','验证','排查','复现','测试','问题','同步','回滚','风险','反馈'],
     })
     await modify(i, { trainingId: id, read: true })
-    f.toast('已加入培训路线', 'success')
+    f.toast('已生成专项训练，点「查看训练」进入今日工作台', 'success')
   } finally { busy.value = false }
 }
 </script>
@@ -144,9 +155,10 @@ async function assign(i: Incident) {
         <p class="multi">{{ active.text }}</p>
         <div class="row wrap">
           <button class="btn sm" @click="consult(active.role, active)"><MessagesSquare :size="14"/>和{{ active.role }}沟通</button>
-          <button class="btn sm" :disabled="busy" @click="assign(active)"><ListPlus :size="15"/>{{ active.trainingId ? '查看训练' : '转为训练' }}</button>
+          <button class="btn sm" :disabled="busy" @click="assign(active)"><ListPlus :size="15"/>{{ active.trainingId ? '查看训练' : '转为专项训练' }}</button>
           <button v-if="!active.read" class="btn sm ghost" :disabled="busy" @click="openMessage(active)"><CheckCheck :size="15"/>标为已读</button>
         </div>
+        <p class="small muted flow-note">「和{{ active.role }}沟通」= 请 AI 以该角色和你讨论这条消息；「转为专项训练」= 把它生成一个可验收的任务，进入今日工作台完成「看课 → 提交 → 答辩」。下方只提交回复则仅做沟通复盘，不进入任务流程。</p>
         <div v-if="active.reply" class="rule stack">
           <div class="row between wrap"><h3>我的回复</h3><span class="tag green">{{ active.priority }}</span></div>
           <p class="multi">{{ active.reply }}</p>
@@ -189,6 +201,7 @@ async function assign(i: Incident) {
 
 <style scoped>
 .priority { width: auto }
+.flow-note { line-height: 1.7 }
 .directory { display: grid; gap: 12px; grid-template-columns: repeat(4,minmax(0,1fr)) }
 .directory > :nth-child(3n) .led { color: var(--green) }
 .directory > :nth-child(3n + 2) .led { color: var(--blue) }

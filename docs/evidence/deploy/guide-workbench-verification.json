@@ -1,0 +1,56 @@
+{
+  "started_at": "2026-12-27T14:56:12.917Z",
+  "url": "http://127.0.0.1:8799/",
+  "sections": {
+    "first_run_guide_modal": {
+      "ok": true,
+      "flow_steps": 4,
+      "page_rows": 12,
+      "screenshot": "guide-first-run.png"
+    },
+    "guide_not_reopened_after_reload": {
+      "ok": true,
+      "reopened": false
+    },
+    "nav_groups_and_guide_page": {
+      "ok": true,
+      "groups": 3,
+      "guide_button": true
+    },
+    "workbench_side_and_flow": {
+      "ok": true,
+      "task": "TF3FE24",
+      "criteria": 3,
+      "checklist_title": "动手清单"
+    },
+    "checklist_persists_and_hint_wording": {
+      "ok": true,
+      "persisted": "1 / 3"
+    },
+    "submit_form_hints_and_step_confirm": {
+      "ok": true,
+      "criteria_box": 3,
+      "disabled_before": true,
+      "enabled_after": true,
+      "confirm_gate": true
+    },
+    "second_click_submits_and_marks_steps": {
+      "ok": true,
+      "status": "defense",
+      "steps": [
+        0,
+        1,
+        2
+      ]
+    },
+    "defense_submit_records_status": {
+      "ok": true,
+      "status": "done",
+      "evidence": 2
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": [],
+  "ok": true
+}

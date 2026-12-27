@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,ref } from 'vue'
-import { Sun,Sunset,Moon,ArrowRight,Clock3,BookOpen,ChevronRight,GraduationCap,Box,Layers,Braces,SendHorizontal,FolderGit2,ChartNoAxesCombined,CalendarClock,Target,Sparkles,Flame,Activity,ArrowUpRight,CheckCircle2 } from 'lucide-vue-next'
+import { Sun,Sunset,Moon,ArrowRight,Clock3,BookOpen,ChevronRight,GraduationCap,Box,Layers,Braces,SendHorizontal,FolderGit2,ChartNoAxesCombined,CalendarClock,Target,Sparkles,Flame,Activity,ArrowUpRight,CheckCircle2,CircleHelp } from 'lucide-vue-next'
 import { useForge,plusDays,duration,base } from '../store'
 import { useDraftMemory } from '../draft'
 import Radar from '../Radar.vue'
@@ -56,7 +56,10 @@ const top=Math.max(s.profile.hours,...Array.from({length:30},(_,i)=>(s.time[plus
    <h1 class="row">{{greeting}}，{{s.profile.name}}<component :is="hour<6||hour>=18?Moon:hour<16?Sun:Sunset" class="sun"/></h1>
    <p class="muted">今天是你加入 DevForge 的第 <strong class="mono">{{days}}</strong> 天，{{f.next.length?'继续向'+s.profile.goal+'迈进。':'所有任务已完成，可以回顾训练成果了。'}}</p>
   </div>
-  <button class="route-link btn" @click="f.go('roadmap')"><Target/>{{remaining>=0?'距离求职目标 '+remaining+' 天':'查看培训路线'}}<ChevronRight/></button>
+  <div class="row wrap welcome-actions">
+   <button class="route-link btn" @click="f.go('roadmap')"><Target/>{{remaining>=0?'距离求职目标 '+remaining+' 天':'查看培训路线'}}<ChevronRight/></button>
+   <button class="route-link btn" @click="f.go('guide')"><CircleHelp/>使用指南<ChevronRight/></button>
+  </div>
  </div>
  <div class="grid">
   <section class="panel main-card">
@@ -102,7 +105,7 @@ const top=Math.max(s.profile.hours,...Array.from({length:30},(_,i)=>(s.time[plus
 </div>
 </template>
 <style scoped>
-.welcome{margin:0 1px 3px}.welcome h1{font-size:27px;letter-spacing:.3px}.welcome p{margin-top:6px;font-size:13px}.welcome strong{color:var(--lilac)}.welcome .sun{width:26px;height:26px;color:#f9c65d;fill:#f6b64222;stroke-width:2}.route-link{background:var(--panel);color:var(--text);gap:9px}.route-link svg:first-child{color:var(--lilac)}.route-link svg:last-child{color:var(--muted);width:14px}
+.welcome{margin:0 1px 3px}.welcome h1{font-size:27px;letter-spacing:.3px}.welcome p{margin-top:6px;font-size:13px}.welcome strong{color:var(--lilac)}.welcome .sun{width:26px;height:26px;color:#f9c65d;fill:#f6b64222;stroke-width:2}.welcome-actions{justify-content:flex-end}.route-link{background:var(--panel);color:var(--text);gap:9px}.route-link svg:first-child{color:var(--lilac)}.route-link svg:last-child{color:var(--muted);width:14px}
 .grid{display:grid;grid-template-columns:minmax(0,1.94fr) minmax(290px,1fr);gap:19px}.panel h2{font-size:17px;letter-spacing:.2px}
 .main-card{overflow:hidden;position:relative;padding:0;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(108deg,#1d1c39 0%,#1d1d40 48%,#202159 100%);border:1px solid #48417b;color:#f4f3ff}.main-card:before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 70% 62%,#5c42e453,transparent 44%),radial-gradient(#9994ff39 .75px,transparent .8px);background-size:auto,14px 14px;mask-image:linear-gradient(90deg,transparent 5%,black)}.core{position:absolute;right:-1%;top:0;height:calc(100% - 47px);width:53%;object-fit:contain;pointer-events:none}
 .mission{position:relative;padding:25px 27px 23px;max-width:65%}.mission-label{color:#b8aeff;font-size:13px;font-weight:600}.mission-label span,.facts span,.stage span{display:inline-flex;align-items:center;gap:7px}.mission-label svg{fill:#9987ff30;stroke-width:2}.mission-label .id{padding:0 7px;border:1px solid #a499ff45;border-radius:5px;background:#9384ff14;font-size:11px;line-height:18px}.mission h2{font-size:clamp(22px,1.85vw,30px);margin:14px 0 10px}.facts{font-size:13px;color:#c2c4dc;gap:13px}.facts svg{width:16px}.facts i,.stage i{width:1px;background:#a79aff55;height:12px}.skills{margin:16px 0 23px;gap:8px;flex-wrap:wrap}.skills span{background:#aaa6fd15;border:1px solid #a399ff25;border-radius:6px;padding:2px 10px;color:#cbc7f5;font-size:12px}.start{padding:11px 21px;gap:15px;font-size:14px;font-weight:600}.stage{background:#0d0f213b;border-top:1px solid #9c93f72b;display:flex;align-items:center;padding:15px 27px;gap:17px;position:relative;font-size:12px;color:#c8c8e0}.stage:hover{background:#18162b98}.stage span{gap:10px}.track{height:5px;flex:1;background:var(--line);border-radius:7px;overflow:hidden}.main-card .track{background:#484565}.track em{height:100%;display:block;background:linear-gradient(90deg,#6b5aee,#9b8dff);border-radius:7px}

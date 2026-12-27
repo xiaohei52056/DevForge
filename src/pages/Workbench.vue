@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue'
-import { ArrowRight, ArrowUpRight, BookOpen, Check, CircleCheck, Clock3, FileCode2, FileText, FolderGit2, History, ListChecks, Maximize2, MessageSquareText, Minimize2, Paperclip, Route, Save, Send, Sparkles, Target, X } from 'lucide-vue-next'
+import { ArrowRight, ArrowUpRight, BookOpen, Check, CircleCheck, CircleDot, Clock3, FileCode2, FileText, FolderGit2, History, Info, ListChecks, Maximize2, MessageSquareText, Minimize2, Paperclip, Route, Save, Send, Sparkles, Target, X } from 'lucide-vue-next'
 import { api, created, markdown, useForge } from '../store'
 import { useDraftMemory } from '../draft'
 
@@ -32,7 +32,33 @@ const stepIds = ref<number[]>([])
 const form = ref(blank())
 const pending = ref<{project:string,path:string,text:string}|null>(null)
 const unsaved = ref(false), saved = ref(''), error = ref(''), saving = ref(false)
+const stepConfirm = ref(false)
 const tabhead = ref<HTMLElement>()
+const isCustom = computed(() => /^T[0-9A-F]{6}$/i.test(task.value.id))
+const hasLesson = computed(() => {
+  const text = (task.value.lesson || '').trim()
+  return !!text && text !== f.OLD_DEFAULT_LESSON
+})
+const analysisLen = computed(() => form.value.analysis.trim().length)
+const proofLen = computed(() => form.value.proof.trim().length)
+const answerLen = computed(() => form.value.answer.trim().length)
+const evidenceOk = computed(() => proofLen.value >= 15 || form.value.files.length > 0 || !!form.value.runId)
+const flowHint = computed(() => {
+  if (status.value === 'done') return '这项任务已通过验收：复盘卡片已进入技术知识库，能力证据已记入能力档案。'
+  if (status.value === 'defense') return '第 3 步 · 项目答辩：回答技术负责人的追问（至少 20 字）。70 分及以上通过，通过后自动生成复习卡片和能力证据。'
+  if (status.value === 'revise') return '上次评审有缺项：先对照反馈补充材料，重新提交后再完成答辩。'
+  if (tab.value === 1) return '第 2 步 · 提交验收：对照下方验收标准，写下分析与验证证据；提交后进入项目答辩。'
+  if (tab.value === 2) return '还没有提交材料。先到「提交验收」提交，再回到这里回答追问。'
+  if (tab.value === 3) return '这里保存每一次提交的材料、评分和反馈。'
+  return '第 1 步 · 任务课堂：读业务背景和讲义，按右栏「动手清单」实际完成任务，然后点下方「准备提交」。'
+})
+function tabState(i:number) {
+  if (i === tab.value) return 'current'
+  if (status.value === 'done') return 'done'
+  if (status.value === 'defense' && i < 2) return 'done'
+  if (status.value === 'revise' && i < 1) return 'done'
+  return ''
+}
 type ProofFile = {name:string, content:string}
 function blank() {
   return {analysis:'', proof:'', ai:[0,0,0,0,0], files:[] as ProofFile[], runId:'', answer:''}
@@ -44,6 +70,7 @@ const when = (value:string) => value?.replace('T',' ').slice(0,16)
 const image = (file:ProofFile) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(file.content)
 function switchTab(n:number) {
   tab.value = n
+  stepConfirm.value = false
   error.value = ''
   nextTick(() => {
     if ((tabhead.value?.getBoundingClientRect().top ?? 0) < 50)
@@ -68,6 +95,7 @@ function load() {
   saved.value = draft ? '已恢复草稿' : ''
   unsaved.value = false
   error.value = ''
+  stepConfirm.value = false
   try {
     const raw = sessionStorage.getItem('devforge:pendingProof')
     pending.value = raw ? JSON.parse(raw) : null
@@ -78,6 +106,7 @@ let timer:number|undefined, generation = 0
 let queue = Promise.resolve()
 function change() {
   generation++
+  stepConfirm.value = false
   unsaved.value = true
   error.value = ''
   saved.value = ''
@@ -154,6 +183,10 @@ async function upload(event:Event) {
 async function send(defense=false) {
   if (busy.value || reading.value) return
   const id = task.value.id
+  if (!defense && stepIds.value.length < task.value.steps.length && !stepConfirm.value) {
+    stepConfirm.value = true
+    return
+  }
   busy.value = true
   error.value = ''
   try {
@@ -164,6 +197,7 @@ async function send(defense=false) {
     const result = defense
       ? await api('/api/defend',{id:last.value.id,answer,deep:useAI})
       : await api('/api/submit',{taskId:id,analysis,proof,files,runId,ai,deep:useAI})
+    if (!defense) stepIds.value = task.value.steps.map((_:string, i:number) => i)
     await f.refresh()
     if (task.value.id === id) { load(); switchTab(defense ? 3 : 2) }
     f.toast(defense ? (result.status === 'done' ? '答辩通过，已记录能力证据' : '请根据反馈改进') : '材料已提交，请独立完成答辩')
@@ -188,7 +222,7 @@ function guidance() {
     <header class="panel task-head">
       <div class="stack">
         <div class="row wrap">
-          <span class="mono code">{{ task.id }}</span><span class="muted">{{ project?.name || '求职训练' }}</span>
+          <span v-if="isCustom" class="tag purple">专项训练</span><span v-else class="mono code">{{ task.id }}</span><span class="muted">{{ project?.name || '求职训练' }}</span>
           <span v-if="task.project === 'capstone' && s.capstone" class="tag topic">{{ s.capstone }}</span>
           <span class="tag" :class="status==='done'?'green':status==='revise'?'amber':'purple'">{{ titles[status] }}</span>
           <span class="small muted row"><Clock3 :size="14"/>{{ task.minutes }} 分钟</span>
@@ -204,9 +238,11 @@ function guidance() {
       <section class="panel content">
         <nav class="tabs" ref="tabhead" aria-label="任务流程">
           <button v-for="(t,i) in tabs" :key="t.name" :class="{selected:tab===i}" :aria-pressed="tab===i" @click="switchTab(i)">
+            <span class="step-no" :class="tabState(i)" aria-hidden="true"><Check v-if="tabState(i)==='done'" :size="12"/><template v-else>{{ i+1 }}</template></span>
             <component :is="t.icon" :size="16"/>{{ t.name }}<i v-if="i===2 && status==='defense'" />
           </button>
         </nav>
+        <p class="flow-hint"><Info :size="14"/><span>{{ flowHint }}</span></p>
         <div v-if="tab===0" class="inside">
           <div class="brief"><h3 class="row"><Target :size="17"/>业务背景</h3><p>{{ task.brief }}</p></div>
           <div v-if="direction" class="brief">
@@ -216,7 +252,11 @@ function guidance() {
           <div v-if="task.project==='capstone'" class="row">
             <button class="link" @click="f.go('roadmap','4')">{{s.capstone?'调整项目方向':'查看五个候选方向'}}<ArrowUpRight/></button>
           </div>
-          <div class="prose teaching" v-html="markdown(task.lesson)" />
+          <div class="prose teaching" v-if="hasLesson" v-html="markdown(task.lesson)" />
+          <div v-else class="brief plain">
+            <h3 class="row"><BookOpen :size="15"/>本任务没有配套讲义</h3>
+            <p>{{ isCustom ? '这是从「虚拟公司」工作消息或手动添加生成的专项训练：先读上面的业务背景，再按右侧「动手清单」逐项完成实际工作，然后到「提交验收」提交材料。' : '先读上面的业务背景，再按右侧「动手清单」逐项完成实际工作，然后到「提交验收」提交材料。' }}</p>
+          </div>
           <div class="row between wrap">
             <button class="btn" @click="guidance"><Sparkles :size="16"/>申请提示</button>
             <button class="btn primary" @click="switchTab(status==='done'?3:status==='defense'?2:1)">{{status==='done'?'查看记录':status==='defense'?'继续答辩':'准备提交'}}<ArrowRight :size="16"/></button>
@@ -237,14 +277,18 @@ function guidance() {
           <fieldset :disabled="busy" class="stack">
             <template v-if="tab===1">
               <div v-if="status==='revise'" class="brief warning"><h3>上次评审建议</h3><p>{{ last.feedback }}</p></div>
-              <label class="field">分析与实现
+              <div v-if="task.criteria?.length" class="criteria-box">
+                <h3><Target :size="15"/>验收标准 · 写材料时逐条对照</h3>
+                <ol><li v-for="line in task.criteria" :key="line">{{ line }}</li></ol>
+              </div>
+              <label class="field"><span class="row between"><span>分析与实现</span><span class="small muted">至少 30 字 · 当前 {{ analysisLen }} 字</span></span>
                 <textarea v-model="form.analysis" rows="6" maxlength="30000" placeholder="说明你理解的需求、具体做法、关键取舍和遇到的问题，至少 30 字。" @input="change"/>
               </label>
               <div v-if="pending?.project === task.project" class="row wrap">
                 <button type="button" class="btn sm" @click="appendProof"><FileCode2 :size="15"/>附上项目片段</button>
                 <span class="small muted">{{ pending?.path }}</span><button type="button" class="icon-btn" aria-label="忽略片段" @click="removePending"><X :size="16"/></button>
               </div>
-              <label class="field">验证证据
+              <label class="field"><span class="row between"><span>验证证据</span><span class="small muted">至少 15 字或附件 · 当前 {{ proofLen }} 字</span></span>
                 <textarea class="mono" v-model="form.proof" rows="5" maxlength="100000" placeholder="粘贴脱敏的代码差异、文件路径、测试输出、观察记录等，至少 15 字。也可提供附件或关联运行记录。" @input="change"/>
               </label>
               <div class="row between wrap">
@@ -275,6 +319,7 @@ function guidance() {
               <label class="field">独立答辩
                 <textarea v-model="form.answer" rows="8" maxlength="20000" placeholder="结合具体实现解释你的判断依据，至少 20 字。" @input="change"/>
               </label>
+              <p class="small" :class="answerLen>=20?'green':'muted'">至少 20 字 · 当前 {{ answerLen }} 字</p>
               <details><summary>回看我的提交</summary><p class="pre">{{last.analysis}}</p><p class="pre">{{last.proof}}</p></details>
             </template>
             <div class="notice">
@@ -283,10 +328,16 @@ function guidance() {
                 <button v-if="!s.configured" type="button" class="link" @click="f.go('settings')">配置 API</button>
               </p>
             </div>
+            <ul v-if="tab===1" class="req-list" aria-label="提交前自查">
+              <li :class="{ok: analysisLen>=30}"><component :is="analysisLen>=30?CircleCheck:CircleDot" :size="14"/>分析与实现 ≥ 30 字（{{ analysisLen }}/30 字）</li>
+              <li :class="{ok: evidenceOk}"><component :is="evidenceOk?CircleCheck:CircleDot" :size="14"/>验证证据 ≥ 15 字（{{ proofLen }}/15 字），或添加附件 / 关联运行记录</li>
+              <li v-if="task.steps?.length && stepIds.length<task.steps.length" class="warn"><Info :size="14"/>动手清单还有 {{ task.steps.length-stepIds.length }} 步未勾选（不影响提交，提交后自动视为完成）</li>
+            </ul>
+            <p v-if="stepConfirm" class="step-confirm">再点一次「仍要提交」确认：提交后动手清单会自动全部打勾，并进入项目答辩。</p>
             <p class="alert small" v-if="error">{{error}}</p>
             <div class="row between wrap">
               <button type="button" class="btn ghost sm" :disabled="!unsaved || saving" @click="save"><Save :size="15"/>{{ saving?'保存中':unsaved?'保存草稿':saved||'保存草稿' }}</button>
-              <button class="btn primary" type="submit" :disabled="reading || (tab===1 ? !valid : form.answer.trim().length<20)"><Send :size="16"/>{{busy?'评审中…':tab===1?'提交验收':'提交答辩'}}</button>
+              <button class="btn primary" type="submit" :disabled="reading || (tab===1 ? !valid : answerLen<20)"><Send :size="16"/>{{busy?'评审中…':tab===1?(stepConfirm?'仍要提交':'提交验收'):'提交答辩'}}</button>
             </div>
           </fieldset>
         </form>
@@ -324,19 +375,20 @@ function guidance() {
       </section>
       <aside class="stack">
         <section class="panel stack">
-          <div class="row between"><h3 class="row"><ListChecks :size="18"/>任务步骤</h3><span class="mono small muted">{{ stepIds.length }} / {{ task.steps.length }}</span></div>
-          <div class="track"><div :style="{width:(stepIds.length/Math.max(task.steps.length,1)*100)+'%'}"/></div>
+          <div class="row between"><h3 class="row"><ListChecks :size="18"/>动手清单</h3><span class="small muted">已勾 {{ stepIds.length }} / {{ task.steps.length }}</span></div>
+          <p class="small muted hint">做完一步勾一步，只用于自己追踪：不影响提交，也不参与评分；答辩通过后会自动全部打勾。</p>
           <label class="step" v-for="(line,i) in task.steps" :key="i" :class="{finished:stepIds.includes(Number(i))}">
             <input type="checkbox" v-model="stepIds" :value="Number(i)" :disabled="status==='done' || busy" @change="change"/><span>{{ line }}</span>
           </label>
           <div v-if="unsaved || saving" class="muted small">{{error || '正在保存…'}}</div>
         </section>
         <section class="panel stack">
-          <h3 class="row"><CircleCheck :size="17"/>验收标准</h3>
-          <div class="criterion" v-for="line in task.criteria" :key="line"><Check :size="15"/><span>{{line}}</span></div>
+          <h3 class="row"><Target :size="17"/>验收标准</h3>
+          <p class="small muted hint">提交材料和答辩时逐条对照，不是“已通过”标记。</p>
+          <div class="criterion" v-for="(line,i) in task.criteria" :key="line"><span class="crit-no">{{ Number(i)+1 }}</span><span>{{line}}</span></div>
         </section>
         <button class="panel row project-link" v-if="project && !f.focus" @click="f.go('projects',project.id)">
-          <FolderGit2 :size="20"/><span><strong>{{ project.name }}</strong><small>{{project.path?'浏览源码与测试':'关联本地工程'}}</small></span><ArrowUpRight :size="16"/>
+          <FolderGit2 :size="20"/><span><small class="p-kicker">关联项目 · 去项目中心</small><strong>{{ project.name }}</strong><small>{{ project.path ? '查看源码、提交历史与运行记录' : '尚未关联仓库或目录，点这里去设置' }}</small></span><ArrowUpRight :size="16"/>
         </button>
       </aside>
     </div>
@@ -350,22 +402,29 @@ function guidance() {
 .task-head{display:flex;align-items:center;justify-content:space-between;gap:22px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 8%,var(--panel)),var(--panel) 75%)}
 .task-head h2{font-size:22px;line-height:1.45}
 .task-head .btn{flex-shrink:0}
-.code,.brief h3 svg,.criterion svg,.project-link svg:first-child{color:var(--accent)}
+.code,.brief h3 svg,.project-link svg:first-child{color:var(--accent)}
 .code{font-weight:600}
 .columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,29%);align-items:start;gap:18px}
 .columns.focus{max-width:1120px;width:100%;margin:auto}
 .content{overflow:hidden;padding:0;min-width:0}
-.tabs{border-bottom:1px solid var(--line);display:flex;gap:22px;padding:0 22px;overflow-x:auto;scroll-margin-top:80px}
+.tabs{border-bottom:1px solid var(--line);display:flex;gap:20px;padding:0 22px;overflow-x:auto;scroll-margin-top:80px}
 .tabs button,.link{background:none;border:0;cursor:pointer;padding:0;color:var(--muted)}
 .tabs button{height:56px;display:flex;align-items:center;white-space:nowrap;gap:7px;border-bottom:2px solid transparent;font-weight:500;font-size:14px}
 .tabs button.selected,.tabs button:hover,.link{color:var(--accent)}
 .tabs button.selected{border-color:currentColor}
 .tabs i{background:var(--amber);width:6px;height:6px;border-radius:50%}
+.step-no{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);font-size:11px;font-weight:600;color:var(--muted);flex-shrink:0;line-height:1}
+.step-no.current{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--lilac)}
+.step-no.done{border-color:color-mix(in srgb,var(--green) 55%,transparent);background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.flow-hint{margin:0;padding:10px 22px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.7;color:var(--muted);display:flex;align-items:flex-start;gap:8px;background:color-mix(in srgb,var(--accent) 4%,transparent)}
+.flow-hint svg{color:var(--lilac);margin-top:3px}
 .inside{padding:22px;display:flex;flex-direction:column;gap:20px;min-width:0}
 .brief,.notice{background:color-mix(in srgb,var(--blue) 7%,var(--panel));border:1px solid color-mix(in srgb,var(--blue) 15%,var(--line));padding:16px 18px;border-radius:12px}
 .brief h3{color:var(--blue);font-size:14px}
 .brief p,.pre{white-space:pre-wrap;line-height:1.8}
 .brief h3+p,.notice p{margin-top:8px}
+.brief.plain{background:var(--raised);border-color:var(--line)}
+.brief.plain h3{color:var(--text)}
 .warning h3{color:var(--amber)}
 .teaching :deep(h3:first-child){margin-top:0}
 .teaching :deep(pre){overflow:auto;max-width:100%}
@@ -387,18 +446,27 @@ summary{cursor:pointer;color:var(--blue)}
 .record+.record{border-top:1px solid var(--line)}
 .record pre{max-height:330px;overflow:auto;padding:12px;background:var(--bg);border-radius:8px;font-size:12px}
 .record img{max-width:100%;margin-top:10px}
-.track{border-radius:9px;height:5px;background:var(--raised);overflow:hidden}
-.track div{height:100%;background:var(--accent);transition:width .25s}
+.criteria-box{background:color-mix(in srgb,var(--blue) 6%,var(--panel));border:1px solid color-mix(in srgb,var(--blue) 15%,var(--line));border-radius:12px;padding:14px 18px}
+.criteria-box h3{color:var(--blue);font-size:13px;display:flex;align-items:center;gap:7px}
+.criteria-box ol{margin:8px 0 0;padding-left:22px;line-height:1.9;font-size:13px}
+.req-list{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);list-style:none;padding:0;margin:0}
+.req-list li{display:flex;align-items:center;gap:7px;line-height:1.6}
+.req-list li.ok{color:var(--green)}
+.req-list li.warn{color:var(--amber)}
+.step-confirm{font-size:12px;color:var(--amber)}
 .step,.criterion{display:flex;align-items:start;gap:10px;line-height:1.7;font-size:14px;font-weight:400}
 .step{cursor:pointer}
 .step input,.notice input{width:16px;height:16px;flex-shrink:0;accent-color:var(--accent);margin:4px 0 0;cursor:pointer}
 .notice input{margin:0}
 .step.finished{color:var(--muted);text-decoration:line-through}
-.criterion svg{flex:none;margin-top:5px}
+.hint{line-height:1.7}
+.crit-no{flex:none;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--muted);margin-top:2px}
 .project-link{cursor:pointer;text-align:left;color:var(--text);width:100%}
 .project-link:hover{border-color:var(--accent)}
 .project-link small{display:block;margin-top:5px;color:var(--muted)}
+.project-link .p-kicker{margin:0 0 3px;font-size:11px;color:var(--lilac)}
+.project-link strong{font-size:15px}
 @media(max-width:1120px){.columns{grid-template-columns:minmax(0,1fr) 274px;gap:14px}.tabs{gap:18px}.tabs button svg{display:none}}
 @media(max-width:950px){.columns{grid-template-columns:1fr}.tabs button svg{display:block}}
-@media(max-width:640px){.task-head{align-items:start;flex-direction:column;gap:15px}.tabs{gap:14px;padding:0 14px}.tabs button{font-size:13px}.tabs button svg{display:none}.inside{padding:15px}.brief{padding:14px}.page-head{flex-wrap:wrap;gap:10px}}
+@media(max-width:640px){.task-head{align-items:start;flex-direction:column;gap:15px}.tabs{gap:14px;padding:0 14px}.tabs button{font-size:13px}.tabs button svg{display:none}.flow-hint{padding:10px 15px}.inside{padding:15px}.brief{padding:14px}.page-head{flex-wrap:wrap;gap:10px}}
 </style>

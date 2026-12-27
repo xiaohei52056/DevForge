@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import {computed,defineAsyncComponent,onMounted,onErrorCaptured,reactive,ref,watch,nextTick} from 'vue'
-import {LayoutDashboard,PanelsTopLeft,Route,MessagesSquare,Building2,FolderGit2,FlaskConical,BookOpen,ChartNoAxesCombined,Mic,BriefcaseBusiness,Settings2,PanelLeft,CalendarDays,Search,Timer,Coins,Bell,X,Maximize,ArrowUpRight,ChevronsUpDown,CheckCircle2,TriangleAlert,ChevronRight,LogIn,LogOut,LoaderCircle} from 'lucide-vue-next'
+import {LayoutDashboard,PanelsTopLeft,Route,MessagesSquare,Building2,FolderGit2,FlaskConical,BookOpen,ChartNoAxesCombined,Mic,BriefcaseBusiness,Settings2,PanelLeft,CalendarDays,Search,Timer,Coins,Bell,X,Maximize,ArrowUpRight,ChevronsUpDown,CheckCircle2,TriangleAlert,ChevronRight,LogIn,LogOut,LoaderCircle,CircleHelp} from 'lucide-vue-next'
 import {useForge,api,apiUrl,today,duration,base,session,logout} from './store'
 import Home from './pages/Home.vue'
+import GuideContent from './components/GuideContent.vue'
 const f=useForge(),s=f.s
 const components:Record<string,any>={home:Home}
 for(const [path,loader] of Object.entries(import.meta.glob('./pages/*.vue'))){
@@ -10,14 +11,19 @@ for(const [path,loader] of Object.entries(import.meta.glob('./pages/*.vue'))){
   if(name!=='home')components[name]=defineAsyncComponent(loader as any)
 }
 const groups=[
-  {name:'工作空间',items:[['home','成长驾驶舱',LayoutDashboard],['workbench','今日工作台',PanelsTopLeft],['mentor','AI 私人导师',MessagesSquare],['roadmap','培训路线',Route]]},
-  {name:'项目实战',items:[['projects','项目中心',FolderGit2],['company','虚拟公司',Building2],['lab','故障实验室',FlaskConical],['knowledge','技术知识库',BookOpen]]},
-  {name:'成长与求职',items:[['skills','能力档案',ChartNoAxesCombined],['interview','模拟面试',Mic],['career','求职中心',BriefcaseBusiness]]}
+  {name:'主线 · 每天用',items:[['home','成长驾驶舱',LayoutDashboard],['workbench','今日工作台',PanelsTopLeft],['roadmap','培训路线',Route],['mentor','AI 私人导师',MessagesSquare]]},
+  {name:'配套 · 按需用',items:[['projects','项目中心',FolderGit2],['company','虚拟公司',Building2],['lab','故障实验室',FlaskConical],['knowledge','技术知识库',BookOpen]]},
+  {name:'成长与求职 · 后期用',items:[['skills','能力档案',ChartNoAxesCombined],['interview','模拟面试',Mic],['career','求职中心',BriefcaseBusiness]]}
 ] as {name:string,items:[string,string,any][]}[]
 const links:[string,string,any][]=[...groups.flatMap(g=>g.items),['settings','系统设置',Settings2]]
 const collapsed=ref(localStorage.getItem('compact')==='1'),mobile=ref(false),dialog=ref(''),q=ref(''),input=ref<HTMLInputElement>()
 const unread=computed(()=>s.incidents.filter((i:any)=>!i.read))
 const error=ref('')
+const guideOpen=ref(false)
+function closeGuide(){localStorage.setItem('devforge:guide:seen','1');guideOpen.value=false}
+function guideGo(page:string){closeGuide();navigate(page)}
+function finishGuide(){closeGuide();navigate('home')}
+watch(()=>f.ready,v=>{if(v && localStorage.getItem('devforge:guide:seen')!=='1')guideOpen.value=true},{immediate:true})
 const results=computed(()=>{
   const data=links.map(l=>({title:l[1],page:l[0],id:'',type:'页面'}))
   for(const [key,page,type] of [['tasks','workbench','任务'],['notes','knowledge','知识卡片'],['projects','projects','项目'],['jobs','career','岗位'],['chats','mentor','对话']]){
@@ -61,7 +67,7 @@ onMounted(()=>{
   init()
   window.addEventListener('unhandledrejection',e=>fail(e.reason))
   window.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){mobile.value=false;dialog.value='';f.focus=false}
+    if(e.key==='Escape'){if(guideOpen.value)closeGuide();mobile.value=false;dialog.value='';f.focus=false}
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch()}
   })
   let last=Date.now(),seen=last
@@ -104,6 +110,7 @@ onMounted(()=>{
       </section>
     </nav>
     <footer>
+      <button :class="{active:f.page==='guide'}" title="使用指南" @click="navigate('guide')"><CircleHelp/><span>使用指南</span></button>
       <button :class="{active:f.page==='settings'}" title="系统设置" @click="navigate('settings')"><Settings2/><span>系统设置</span></button>
       <button class="logout" title="退出登录" @click="signOut"><LogOut/><span>退出登录</span></button>
       <button class="account" @click="navigate('settings','profile')"><img :src="base+'avatar.svg'" alt=""><span><b>{{s.profile.name}}</b><small>{{s.profile.goal}}</small></span><ChevronsUpDown/></button>
@@ -116,6 +123,7 @@ onMounted(()=>{
      <button class="search-trigger" @click="openSearch"><Search/><span>搜索任务、项目、笔记</span><kbd>Ctrl K</kbd></button>
      <button class="row time" title="今日活跃学习时间" @click="navigate('knowledge','report')"><Timer/>{{duration(s.time[f.stamp]||0)}}</button>
      <button class="row time coin" title="今日 API 费用估算" @click="navigate('settings','api')"><Coins/>¥ {{f.cost.toFixed(2)}}</button>
+     <button class="icon-btn" title="使用指南" aria-label="使用指南" @click="navigate('guide')"><CircleHelp/></button>
      <button class="icon-btn bell" aria-label="消息通知" @click="dialog='notifications'"><Bell/><i v-if="unread.length||f.due.length"></i></button>
     </div>
    </header>
@@ -133,6 +141,14 @@ onMounted(()=>{
      <button v-for="i in unread" :key="i.id" @click="navigate('company',i.id)"><span class="tag purple">{{i.role}}</span><span>{{i.title}}</span><ChevronRight/></button>
      <button v-for="n in f.due" :key="n.id" @click="navigate('knowledge',n.id)"><span class="tag amber">待复习</span><span>{{n.title}}</span><ChevronRight/></button>
      <p v-if="!unread.length&&!f.due.length" class="empty">暂时没有新消息</p>
+    </div>
+  </section></div>
+  <div v-if="guideOpen" class="overlay" @click.self="closeGuide"><section class="modal guide-modal stack" role="dialog" aria-modal="true" aria-label="使用指南">
+    <div class="between"><h2>3 分钟看懂 DevForge 怎么用</h2><button class="icon-btn" aria-label="关闭引导" @click="closeGuide"><X/></button></div>
+    <GuideContent @navigate="guideGo"/>
+    <div class="row between wrap">
+      <button class="btn ghost" @click="closeGuide">先自己逛逛</button>
+      <button class="btn primary" @click="finishGuide">知道了，去成长驾驶舱开始</button>
     </div>
   </section></div>
 </div>
@@ -162,5 +178,6 @@ main.mentor{overflow:hidden}main.mentor .view{height:100%;padding-bottom:20px}
 @media(max-width:800px){main.mentor{overflow:auto}main.mentor .view{height:auto}}
 @media(max-width:640px){.view{padding:18px 14px 82px}.top{gap:5px;padding:0 10px}.tools{gap:10px}.date{font-size:12px;padding:0;border:0}.coin{display:none}.top>div{gap:6px}.time{font-size:11px}.search-trigger{padding:6px;background:none;border:none}.floating{bottom:18px;right:16px}main.mentor .view{padding:18px 14px 14px}}
 @media(max-width:385px){.time{display:none}}
+.guide-modal{width:min(880px,94vw)}
 </style>
 

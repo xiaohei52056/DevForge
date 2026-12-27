@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-12-27T22:56:41",
+  "base_url": "http://134.175.132.41/DevForge/",
+  "checks": {
+    "index_200": {
+      "ok": true,
+      "status": 200
+    },
+    "index_uses_new_bundle": {
+      "ok": true,
+      "saw_js": true,
+      "saw_css": true
+    },
+    "asset_index-Cl82qjC2.js": {
+      "ok": true,
+      "status": 200,
+      "bytes": 250067,
+      "local_bytes": 250067
+    },
+    "asset_index-BMdbKUlH.css": {
+      "ok": true,
+      "status": 200,
+      "bytes": 26134,
+      "local_bytes": 26134
+    },
+    "asset_Guide-D-OuAMMb.js": {
+      "ok": true,
+      "status": 200,
+      "bytes": 658,
+      "local_bytes": 658
+    },
+    "api_health_public": {
+      "ok": true,
+      "status": 200,
+      "body": {
+        "app": "DevForge",
+        "version": "1.0.0"
+      }
+    },
+    "anonymous_state_401": {
+      "ok": true,
+      "status": 401
+    },
+    "login": {
+      "ok": true,
+      "status": 200
+    },
+    "state_unchanged_shape": {
+      "ok": true,
+      "status": 200,
+      "current": "TF3FE24",
+      "progress": {
+        "A01": "done",
+        "TF3FE24": "active"
+      },
+      "custom": [
+        "事件处置 · 部分用户看不到自己的数据",
+        "事件处置 · 欢迎加入研发部"
+      ],
+      "has_secret_in_payload": false
+    }
+  },
+  "expected": {
+    "js": "index-Cl82qjC2.js",
+    "css": "index-BMdbKUlH.css",
+    "guide_chunks": [
+      "Guide-D-OuAMMb.js"
+    ]
+  },
+  "all_passed": true
+}

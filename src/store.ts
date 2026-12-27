@@ -112,15 +112,19 @@ export const useForge=defineStore('forge',()=>{
     await save(patch)
     go('workbench',id)
   }
+  // Custom tasks created from the virtual company or by hand have no built-in lesson.
+  // The old default line is kept only so existing saved tasks without real teaching content
+  // are still recognised as "no lesson" in the workbench.
+  const OLD_DEFAULT_LESSON='分析真实场景，记录现状与目标。先做最小可复现验证，再实施改动并保存前后对照。'
   async function addTask(item:any):Promise<string>{
     const id='T'+uid().slice(0,6).toUpperCase(),project=item.project||'career'
     const task={stage:s.stages.find((t:any)=>t.project===project)?.id||5,minutes:90,
-      lesson:'分析真实场景，记录现状与目标。先做最小可复现验证，再实施改动并保存前后对照。',steps:['整理需求与约束','执行方案','记录验证结果'],criteria:['可复现的步骤','提供实际结果与改进说明'],question:'为什么选择当前方案？你会如何排除其他原因并验证结果？',keywords:item.skills||[],...item,project,id}
+      lesson:'',steps:['整理需求与约束','执行方案','记录验证结果'],criteria:['可复现的步骤','提供实际结果与改进说明'],question:'为什么选择当前方案？你会如何排除其他原因并验证结果？',keywords:item.skills||[],...item,project,id}
     await save({custom:[task,...s.custom]})
     return id
   }
   const due=computed<any[]>(()=>s.notes.filter((n:any)=>n.due && n.due<=stamp.value).sort((a:any,b:any)=>a.due.localeCompare(b.due)))
   const cost=computed<number>(()=>s.usage.filter((u:any)=>u.created.startsWith(stamp.value)).reduce((sum:number,u:any)=>sum+u.cost,0))
-  return {s,ready,page,param,focus,stamp,message,kind,toast,prompt,role,readUrl,go,ask,ai,save,tasks,completed,next,task,refresh,select,addTask,due,cost}
+  return {s,ready,page,param,focus,stamp,message,kind,toast,prompt,role,readUrl,go,ask,ai,save,tasks,completed,next,task,refresh,select,addTask,due,cost,OLD_DEFAULT_LESSON}
 })
 

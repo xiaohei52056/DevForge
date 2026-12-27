@@ -265,3 +265,18 @@ tar -xzf "$BK/backend.tar.gz" -C /opt/devforge/app
 find /opt/devforge/web -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar -xzf "$BK/web.tar.gz" -C /opt/devforge/web
 cd /opt/devforge && docker compose up -d --build app
 ```
+
+## 8. 2026-12-27 使用引导 C 轮更新（已部署）
+
+- **改动**：新增使用指南（`src/components/GuideContent.vue`、`src/pages/Guide.vue`、首次进入自动弹窗 + 侧栏/顶栏/首页入口）；左侧导航分组副标题；今日工作台步骤条/提示、动手清单说明化、验收标准编号化并进入提交表单、提交前自查与二次确认、专项训练标签与无讲义说明；虚拟公司转训生成事件讲义与文案说明；`backend/assessment.py` 提交时同步完成动手清单。
+- **前端产物**：`index-DS4o1Kpw.js` / `index-B5MD4puf.css`（最终以本地 `dist/assets/index-*.js` 为准）。
+- **部署前备份**：`/opt/devforge/backup/guide-20261227/`（`web-before.tar.gz` 旧前端、`assessment.py.bak` 旧后端）。
+- **公网验证**：`docs/evidence/deploy/guide-workbench-verification.json` 与 3 张截图（`guide-first-run.png`、`workbench-guide-detail.png`、`submit-confirm.png`），在本地隔离数据目录（公开状态副本）用 Playwright 跑通；公网只做只读检查（index 引用新 hash、新资源 200、`/api/health` 200、登录后 `/api/state` 200）。
+- **回滚**：
+
+```bash
+BK=/opt/devforge/backup/guide-20261227
+find /opt/devforge/web -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar -xzf "$BK/web-before.tar.gz" -C /opt/devforge/web
+cp -p "$BK/assessment.py.bak" /opt/devforge/app/backend/assessment.py
+cd /opt/devforge && docker compose up -d --build app
+```

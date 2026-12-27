@@ -100,7 +100,7 @@ async def submit(body: Submission):
                 older.update(status='revise',feedback='已由新提交替代')
         progress = db.get('progress',con=con)
         state = progress.setdefault(body.taskId, {'started':db.now(),'steps':[]})
-        state.update(status='defense')
+        state.update(status='defense', steps=list(range(len(task['steps']))))
         state.pop('draft',None)
         db.put('progress',progress,con=con)
         db.put('submissions',[rec,*all_records],con=con)
